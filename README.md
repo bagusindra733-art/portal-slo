@@ -31,4 +31,4 @@ Surat Tugas/Jalan/JSA, sinkronisasi JO/SO ↔ Proyek, evaluasi kelayakan, dan al
 
 ## Migrasi ke Supabase
 Server sedang dipindah bertahap dari Google Apps Script ke Supabase. Lihat `MIGRASI_SUPABASE.md` (rencana, langkah, rollback)
-dan `.env.example` (saklar `VITE_AUTH_BACKEND` / `VITE_FILES_BACKEND`). Setelah menarik versi ini jalankan `bun install` / `npm install`.
+dan `.env.example` (saklar `VITE_AUTH_BACKEND` / `VITE_FILES_BACKEND` / `VITE_DB_BACKEND`). Setelah menarik versi ini jalankan `bun install` / `npm install`.

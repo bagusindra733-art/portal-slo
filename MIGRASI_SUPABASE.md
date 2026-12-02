@@ -8,7 +8,7 @@ Seluruh akses server di aplikasi lewat `src/services/accountApi.ts`; saklarnya a
 | 0 | Siapkan proyek Supabase, skema, fungsi | – | siap |
 | 1 | **Akun**: login, kelola akun, ganti password | `VITE_AUTH_BACKEND=supabase` | siap |
 | 2 | **Dokumen** (PDF, scan, laporan) ke Storage | `VITE_FILES_BACKEND=supabase` | siap |
-| 3 | **Database proyek** (`database.json`) ke Postgres | `VITE_DB_BACKEND` | belum — lihat bagian bawah |
+| 3 | **Database proyek** (`database.json`) ke Postgres | `VITE_DB_BACKEND=supabase` | siap (kode & skrip; belum dicoba di proyek Supabase nyata) |
 | 4 | Matikan Apps Script, hapus `Code.gs` & tab Akun | – | setelah 3 stabil |
 
 **Kenapa urutannya begini:** data di Supabase diamankan dengan RLS yang butuh identitas Supabase. Jadi akun harus pindah
@@ -18,13 +18,14 @@ lebih dulu. Selama tahap 1–2, Apps Script masih menyimpan database proyek dan 
 ## Tahap 0 — Persiapan (±30 menit)
 1. Buat proyek di supabase.com (region terdekat, mis. Singapore). Catat **Project URL**, **anon key**, **service_role key** (rahasia, jangan masuk frontend/Git).
 2. Dashboard → Authentication → Providers → Email: **matikan "Confirm email"**, set **minimum password length = 8**. (Pengguna login dengan username; backend memetakan ke `<username>@portal-slo.internal`.)
-3. SQL Editor → tempel & jalankan `supabase/migrations/0001_auth_files.sql` (aman diulang).
+3. SQL Editor → tempel & jalankan `supabase/migrations/0001_auth_files.sql`, lalu `0002_app_db.sql` (keduanya aman diulang).
 4. Pasang CLI (`npm i -g supabase`), lalu di folder proyek:
    ```
    supabase init            # buat supabase/config.toml (folder migrations & functions sudah ada)
    supabase login && supabase link --project-ref <ref>
    supabase functions deploy legacy-login --no-verify-jwt
    supabase functions deploy admin-accounts
+   supabase functions deploy put-db
    ```
 5. Frontend: `bun install` (menambah `@supabase/supabase-js`), isi `.env.local` dari `.env.example`. Biarkan saklar `gas` dulu.
 
@@ -60,21 +61,40 @@ mencabut sesi aktif pengguna itu; token akses Supabase kedaluwarsa dalam 1 jam (
 **Rollback:** `VITE_FILES_BACKEND=gas`. Dokumen yang diunggah selama tahap ini hanya ada di Supabase (bukan di Drive), jadi
 salin balik dulu bila rollback dilakukan setelah beberapa hari.
 
-## Tahap 3 — Database proyek (belum dikerjakan)
-Rencana, agar frontend (`useServerSync`) tidak perlu diubah:
-- Tabel `app_db(id int primary key, state jsonb, updated_at timestamptz, updated_by text)` satu baris + riwayat/cadangan harian (pengganti `database-YYYY-MM-DD.json`).
-- **Edge Function `put-db`**: port TypeScript dari `putDb_` + `rbacCheck_`/`checkProj_`/`checkTeamDocs_` (Code.gs, ±200 baris), dengan
-  compare-and-swap atas `updated_at` (pengganti `CONFLICT`). Aturan per-kolom per-peran tidak bisa diekspresikan dengan RLS biasa,
-  jadi penegakannya tetap di fungsi server, diuji dengan skenario yang sama seperti `scripts/rbac_test.cjs` (20 kasus + tes diferensial vs `Code.gs`).
-- Baca (`getDb`, `dbInfo`) langsung dari tabel dengan RLS; polling 45 detik bisa diganti Realtime di tahap lanjutan.
-- Normalisasi JSON ke tabel relasional (proyek, pelanggan, penawaran, …) sengaja **ditunda**: ubah penyimpanan dulu, struktur belakangan.
+## Tahap 3 — Database proyek
+Kerjakan hanya setelah tahap 1–2 berjalan stabil beberapa hari di produksi. Rancangannya agar `useServerSync` tidak berubah:
+- Tabel `app_db` (satu baris, kolom `state jsonb`, `version`, `updated_by`) + `app_db_backup` (cadangan bergulir tiap ≥10 menit dan cadangan harian 7 hari, pengganti `database-backup.json` dan folder "Cadangan Harian").
+- **Membaca** (`getDb`, `dbInfo`): langsung dari tabel lewat RLS (semua peran aktif, sama seperti Apps Script). Polling 45 detik tetap, hanya membaca kolom `version`.
+- **Menulis**: hanya lewat Edge Function `put-db` (`authenticated` tidak punya hak tulis ke tabel). Fungsi ini memeriksa versi (`CONFLICT`),
+  menjalankan aturan hak akses per bagian/kolom/peran (`supabase/functions/_shared/rbac.ts`, port dari `rbacCheck_` dkk di `Code.gs`;
+  peran dan `inspector_id` dibaca dari tabel `profiles`, bukan dari kiriman klien), lalu menyimpan lewat fungsi SQL `put_app_db`
+  yang mengecek ulang versi secara atomik (`for update`) dan mencadangkan isi sebelumnya.
+- `RBAC_MODE=log` (Secret Edge Function) setara `RBAC_MODE` di Apps Script: pelanggaran hanya dicatat. Default `enforce`.
+- Normalisasi JSON ke tabel relasional sengaja **ditunda**: ubah penyimpanan dulu, struktur belakangan.
 
-Kerjakan tahap 3 hanya setelah tahap 1–2 berjalan stabil beberapa hari di produksi.
+**Langkah**
+1. Pastikan `0002_app_db.sql` sudah dijalankan dan `put-db` sudah di-deploy (Tahap 0). Tahap 1 harus aktif (`VITE_AUTH_BACKEND=supabase`).
+2. Minta semua pengguna keluar dari portal (perubahan yang disimpan ke Apps Script setelah penyalinan tidak ikut terbawa).
+3. Salin data: `GAS_URL=… GAS_USER=<akun apa saja> GAS_PASSWORD=… SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… node scripts/migrate-db.mjs --dry-run`,
+   lalu tanpa `--dry-run`. Skrip berhenti bila `app_db` sudah terisi (pakai `--force` untuk menimpa; isi lama dicadangkan dulu).
+   Jumlah bagian dan proyek dibandingkan otomatis setelah penulisan; cocokkan juga dengan yang tampak di portal.
+4. Vercel: `VITE_DB_BACKEND=supabase`, deploy ulang.
+5. **Uji** dengan tiap peran: data yang sama muncul; ubah sesuatu → indikator "tersimpan" dan baris `app_db` berubah (`version`, `updated_by`);
+   buka dua browser dengan akun berbeda → perubahan satu pihak muncul di pihak lain dalam ±45 detik, dan menyimpan dari data usang memunculkan pesan "diperbarui pengguna lain";
+   peran yang tidak berhak (mis. Marketing mengubah data Tenaga Teknik) ditolak dengan pesan "di luar hak peran"; setelah beberapa kali simpan, `app_db_backup` berisi slot `rolling` dan `d:<tanggal>`.
+
+**Rollback:** jalankan `node scripts/migrate-db.mjs --to-gas` (butuh akun peran teknis dan tab "Akun" yang masih aktif; menimpa `database.json` di Drive
+dengan isi Supabase), lalu `VITE_DB_BACKEND=gas` dan deploy ulang. Tanpa langkah pertama, perubahan yang disimpan selama di Supabase hilang dari sudut pandang Apps Script.
+`--export berkas.json` hanya mengekspor isi Supabase ke berkas.
+
+Catatan perilaku: nilai `jsonb` tidak mempertahankan urutan kunci atau spasi, dan Postgres menolak karakter `\u0000` di dalam teks; keduanya tidak berpengaruh pada data normal portal.
 
 ## Pengujian yang sudah dijalankan untuk kit ini
 - `npm run test:rbac` — 20/20 lulus (`Code.gs` tetap utuh setelah ditambal).
+- `npm run test:rbac-port` — port TypeScript `rbac.ts` vs `rbacCheck_` asli: 20 kasus tetap + 150.000 kasus fuzz (5 peran × beberapa `inspector_id`), hasil identik; bug sisipan sengaja terdeteksi. Jalankan lagi setiap kali `Code.gs` atau `rbac.ts` diubah (butuh Node ≥ 22.6).
 - `npm run test:legacy-hash` — verifikasi password Deno/TS memberi hasil sama dengan `makeHash_`/`checkPassword_` asli (17 kasus).
 - Migrasi SQL dijalankan di Postgres 16 (dengan stub skema `auth`/`storage`): aman diulang; `can_file` & `folder_for_id` identik dengan
   `FILE_ROLES`/`folderKeyFor_` (110 kasus); RLS diuji per peran (tulis/baca/hapus file, profil, objek Storage, akun nonaktif).
 - Validasi token Supabase di `Code.gs` diuji dengan simulasi (valid, cache, 401, akun nonaktif).
-- **Belum diuji** (butuh proyek Supabase nyata): Edge Function, `supabase-js` di browser, skrip impor/salin file, dan CSP produksi. Jalankan checklist tiap tahap di atas.
+- Tahap 3: logika `put-db` diuji di Node dengan klien Supabase tiruan (autentikasi, versi usang/CONFLICT, FORBIDDEN, balapan penulis, `RBAC_MODE=log`, peran dari profil bukan dari klien); `migrate-db.mjs` diuji terhadap server tiruan (salin, tolak bila terisi, `--force`, ekspor, `--to-gas`).
+- **Belum diuji** (butuh proyek Supabase nyata): Edge Function di Deno, fungsi SQL `put_app_db` dan migrasi `0002_app_db.sql`, `supabase-js` di browser, skrip impor/salin (file dan database) ke Supabase sungguhan, dan CSP produksi. Jalankan checklist tiap tahap di atas.

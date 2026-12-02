@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:rbac": "node scripts/rbac_test.cjs",
-    "test:legacy-hash": "node scripts/test_legacy_hash.mjs"
+    "test:legacy-hash": "node scripts/test_legacy_hash.mjs",
+    "test:rbac-port": "node --experimental-strip-types scripts/test_rbac_port.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
