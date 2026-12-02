@@ -122,8 +122,11 @@ const up = await fetch(`${SB}/rest/v1/app_db?on_conflict=id`, {
 });
 if (!up.ok) { console.error(`tulis app_db gagal (${up.status}): ${await up.text()}`); process.exit(1); }
 
-// Verifikasi: baca ulang dan bandingkan jumlah bagian & proyek.
+// Verifikasi: baca ulang dan bandingkan seluruh isi (urutan kunci diabaikan, karena jsonb mengurutkan ulang).
+const canon = (v) => Array.isArray(v) ? v.map(canon)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])]))
+  : v;
 const back = await currentRow();
-const same = back && summary(back.state) === summary(state) && JSON.stringify(Object.keys(back.state).sort()) === JSON.stringify(Object.keys(state).sort());
+const same = back && JSON.stringify(canon(back.state)) === JSON.stringify(canon(state));
 console.log(same ? `OK. Di Supabase: ${summary(back.state)}; versi ${back.version}.` : 'PERINGATAN: isi di Supabase tidak cocok dengan sumber — periksa manual.');
 process.exit(same ? 0 : 2);
