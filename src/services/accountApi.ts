@@ -1,28 +1,33 @@
 import { PortalAccount } from '../types/portal';
-import { AUTH_BACKEND, FILES_BACKEND, FILES_GAS_FALLBACK } from './backendConfig';
+import { AUTH_BACKEND, DB_BACKEND, FILES_BACKEND, FILES_GAS_FALLBACK } from './backendConfig';
 import {
   sbAccessToken,
   sbChangePassword,
+  sbDbVersion,
   sbDeleteFile,
+  sbGetDb,
   sbGetFile,
   sbHasSession,
   sbListAccounts,
   sbLogin,
   sbLogout,
+  sbPutDb,
   sbPutFile,
   sbResetPassword,
   sbSaveAccount,
   sbSessionValid,
   sbWatchSignedOut,
+  type SbDbReply,
 } from './supabaseBackend';
 
 const useSbAuth = AUTH_BACKEND === 'supabase';
 const useSbFiles = FILES_BACKEND === 'supabase';
+const useSbDb = DB_BACKEND === 'supabase';
 
 /**
  * Semua akses server lewat file ini. Saklar di backendConfig.ts menentukan backend tiap domain:
- * akun (Fase 1) dan dokumen (Fase 2) bisa di Supabase, sedangkan database proyek (putDb/getDb/dbInfo)
- * masih di Google Apps Script sampai Fase 3. Apps Script menerima token Supabase (lihat supabaseSession_ di Code.gs).
+ * akun (Fase 1), dokumen (Fase 2), dan database proyek (Fase 3: putDb/getDb/dbInfo) bisa di Supabase.
+ * Selama ada domain yang masih di Apps Script, Apps Script menerima token Supabase (lihat supabaseSession_ di Code.gs).
  */
 
 /** URL Web App Google Apps Script (lihat PANDUAN_AKUN_SHEET.md). Diisi lewat VITE_LOGIN_API_URL. */
@@ -227,8 +232,28 @@ export interface RemoteDbInfo {
   folderUrl: string;
 }
 
+/**
+ * Balasan database dari Supabase -> sikap yang sama dengan Apps Script. AUTH: akun dinonaktifkan / sesi tak sah
+ * (sesi yang kedaluwarsa wajar ditangani sbWatchSignedOut), jadi kembalikan ke halaman login.
+ */
+function sbDbOk(reply: SbDbReply, fallbackMsg: string): SbDbReply {
+  if (reply.ok) return reply;
+  if (reply.code === 'AUTH') {
+    authExpiredHandler?.();
+    throw new ApiAuthError(reply.error || 'Sesi berakhir. Silakan login ulang.');
+  }
+  if (reply.code === 'CONFLICT') throw new ApiConflictError(reply.error);
+  if (reply.code === 'FORBIDDEN') throw new ApiForbiddenError(reply.error);
+  if (reply.code === 'NOT_FOUND') throw new ApiNotFoundError(reply.error);
+  throw new Error(reply.error || fallbackMsg);
+}
+
 /** Simpan seluruh data portal ke server. baseUpdatedAt = versi server yang terakhir dibaca ('' bila belum ada). */
 export async function remotePutDb(state: unknown, baseUpdatedAt: string): Promise<RemoteDbInfo> {
+  if (useSbDb) {
+    const r = sbDbOk(await sbPutDb(state, baseUpdatedAt), 'Gagal menyimpan database ke server.');
+    return { updatedAt: r.updatedAt || '', folderUrl: '' };
+  }
   const data = await callWithSession(
     { action: 'putDb', state: JSON.stringify(state), baseUpdatedAt },
     60000
@@ -243,6 +268,10 @@ export async function remotePutDb(state: unknown, baseUpdatedAt: string): Promis
 
 /** Muat data portal dari server. */
 export async function remoteGetDb<T>(): Promise<{ state: T; info: RemoteDbInfo }> {
+  if (useSbDb) {
+    const r = sbDbOk(await sbGetDb(), 'Gagal memuat database dari server.');
+    return { state: r.state as T, info: { updatedAt: r.updatedAt || '', updatedBy: r.updatedBy, folderUrl: '' } };
+  }
   const data = await callWithSession({ action: 'getDb' }, 60000);
   if (!data.ok || !data.state) {
     if (data.code === 'NOT_FOUND') throw new ApiNotFoundError(data.error);
@@ -256,6 +285,14 @@ export async function remoteGetDb<T>(): Promise<{ state: T; info: RemoteDbInfo }
 
 /** Versi terakhir di server (ringan). null bila belum ada database. */
 export async function remoteDbVersion(): Promise<string | null> {
+  if (useSbDb) {
+    try {
+      return sbDbOk(await sbDbVersion(), 'Gagal memeriksa database server.').updatedAt || '';
+    } catch (err) {
+      if (err instanceof ApiNotFoundError) return null;
+      throw err;
+    }
+  }
   const data = await callWithSession({ action: 'dbInfo' });
   if (data.ok) return data.updatedAt || '';
   if (data.code === 'NOT_FOUND') return null;

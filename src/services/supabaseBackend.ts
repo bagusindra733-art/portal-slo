@@ -247,3 +247,52 @@ export async function sbDeleteFile(id: string): Promise<void> {
   // Berkas yatim di Storage tidak mengganggu portal bila langkah ini gagal.
   await sb.storage.from(BUCKET).remove([objectPath(row.folder as string, id)]);
 }
+
+/* ---------------- Database proyek (Fase 3) ---------------- */
+
+/**
+ * Bentuk balasan sengaja sama dengan balasan Apps Script (ok/code/error), supaya accountApi.ts
+ * memetakannya ke kelas error yang sama (ApiConflictError, ApiForbiddenError, ApiNotFoundError, ApiAuthError).
+ */
+export interface SbDbReply {
+  ok: boolean;
+  code?: 'AUTH' | 'NOT_FOUND' | 'CONFLICT' | 'FORBIDDEN';
+  error?: string;
+  state?: unknown;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+/** Tabel kosong (null) bisa berarti belum ada database, atau akun nonaktif yang diam-diam ditolak RLS. */
+async function emptyDbReply(): Promise<SbDbReply> {
+  const p = await loadOwnProfile();
+  if (!p || !p.aktif) return { ok: false, code: 'AUTH', error: 'Sesi berakhir. Silakan login ulang.' };
+  return { ok: false, code: 'NOT_FOUND', error: 'Belum ada database di server. Simpan dulu dari akun Admin.' };
+}
+
+export async function sbGetDb(): Promise<SbDbReply> {
+  const { data, error, status } = await getSupabase()
+    .from('app_db')
+    .select('state, version, updated_by')
+    .eq('id', 1)
+    .maybeSingle();
+  if (status === 401) return { ok: false, code: 'AUTH', error: 'Sesi berakhir. Silakan login ulang.' };
+  if (error) return { ok: false, error: 'Gagal memuat database dari server.' };
+  if (!data) return emptyDbReply();
+  return { ok: true, state: data.state, updatedAt: data.version as string, updatedBy: data.updated_by as string };
+}
+
+/** Hanya versi (ringan), untuk pengecekan berkala. */
+export async function sbDbVersion(): Promise<SbDbReply> {
+  const { data, error, status } = await getSupabase().from('app_db').select('version').eq('id', 1).maybeSingle();
+  if (status === 401) return { ok: false, code: 'AUTH', error: 'Sesi berakhir. Silakan login ulang.' };
+  if (error) return { ok: false, error: 'Gagal memeriksa database server.' };
+  if (!data) return emptyDbReply();
+  return { ok: true, updatedAt: data.version as string };
+}
+
+export async function sbPutDb(state: unknown, baseUpdatedAt: string): Promise<SbDbReply> {
+  const { data, error } = await getSupabase().functions.invoke('put-db', { body: { state, baseUpdatedAt } });
+  if (error || !data) return { ok: false, error: 'Gagal menyimpan database ke server.' };
+  return data as SbDbReply;
+}
