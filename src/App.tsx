@@ -59,7 +59,8 @@ import {
   syncProjectToJoSo,
 } from './utils/portalUtils';
 import { blobToDataUrl, clearLocalVault, deleteVaultFile, putVaultFile } from './utils/fileVault';
-import { newId, sinkronKlasifikasiDariPenawaran, suggestNoPenawaran } from './utils/penawaranUtils';
+import { formatNoPenawaran, newId, sinkronKlasifikasiDariPenawaran, suggestNoPenawaran, tahunBulanDari } from './utils/penawaranUtils';
+import { ambilNomorBebas } from './services/nomorApi';
 import { printWithPdfFallback } from './utils/pdfExport';
 import { serverLogout, hasSessionToken, setAuthExpiredHandler } from './services/accountApi';
 import { LoginView } from './components/LoginView';
@@ -1177,16 +1178,31 @@ export default function App() {
   };
 
   /** Salin penawaran: nomor baru, tanggal hari ini, status draft — lalu langsung dibuka untuk diedit. */
-  const handleDuplicatePenawaran = (id: string) => {
+  const handleDuplicatePenawaran = async (id: string) => {
     const src = db.suratPenawaran.find((r) => r.id === id);
     if (!src) return;
     const today = isoToday();
     const now = new Date().toISOString();
+    // Nomor baru dari server (atomik); bila server tidak dipakai, penghitungan lokal seperti sebelumnya.
+    let noBaru: string;
+    try {
+      const dariServer = await ambilNomorBebas(
+        'penawaran',
+        today,
+        formatNoPenawaran,
+        (t) => tahunBulanDari(t).year,
+        (n) => db.suratPenawaran.some((r) => r.noPenawaran.trim().toLowerCase() === n.toLowerCase()),
+      );
+      noBaru = dariServer ?? suggestNoPenawaran(db.suratPenawaran, today);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengambil nomor penawaran');
+      return;
+    }
     const copy: SuratPenawaran = {
       ...src,
       id: newId('pnw'),
       tanggal: today,
-      noPenawaran: suggestNoPenawaran(db.suratPenawaran, today),
+      noPenawaran: noBaru,
       status: 'draft',
       items: src.items.map((it) => ({ ...it, id: newId('pit') })),
       createdAt: now,
@@ -1957,7 +1973,7 @@ export default function App() {
                 setActiveTab('input-penawaran');
               }}
               onDelete={handleDeletePenawaran}
-              onDuplicate={handleDuplicatePenawaran}
+              onDuplicate={(id) => void handleDuplicatePenawaran(id)}
               onToast={showToast}
             />
           )}
