@@ -113,3 +113,11 @@ bukan dihitung "terbesar + 1" di browser. Dua orang yang menyimpan bersamaan tid
 5. Hanya berlaku bila `VITE_AUTH_BACKEND=supabase`. Mode Google Sheet tetap memakai penghitungan lama.
 
 Cek cepat di SQL Editor: `select * from public.nomor_counter order by jenis, tahun;`
+
+### Nomor proyek, Surat Tugas, JSA, Surat Jalan (migrasi `0004_penomoran_proyek.sql`)
+
+Nomor proyek `RFQ-yymm-NNN` kini juga diambil dari server saat Admin memilih pekerjaan (membuat proyek baru).
+Angka NNN dipakai ulang sebagai nomor urut Surat Tugas (`/SDP/ST/`), Surat Jalan (`/SDP-TK/`) dan JSA (`/SDP/JSA/`),
+jadi keempatnya otomatis aman dari nomor kembar. Berbeda dari penawaran/PO, urutan proyek berlaku global (tidak
+kembali ke 1 tiap tahun). Jalankan 0004 setelah 0003; aman diulang. Cek: `select * from public.nomor_counter;`
+(baris `proyek`, tahun 0). Bila 0004 belum dijalankan, portal memakai penghitung `seq` lama.
