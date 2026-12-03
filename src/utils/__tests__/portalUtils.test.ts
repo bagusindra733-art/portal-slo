@@ -596,6 +596,25 @@ describe('seedDatabase', () => {
     const inspIds = new Set(db.insp.map((i) => i.id));
     db.proj.forEach((p) => p.team?.ins.forEach((id) => expect(inspIds.has(id)).toBe(true)));
   });
+
+  it('data contoh: 3 set berurutan mulai 1 (penawaran, PO, proyek, ST/SJ/JSA)', () => {
+    const db = seedDatabase();
+    expect(db.pelanggan).toHaveLength(3);
+    expect(db.suratPenawaran.map((x) => x.noPenawaran.split('/')[0]).sort()).toEqual(['1', '2', '3']);
+    expect(db.joSoRecords.map((x) => (x.poNo || '').split('/')[0]).sort()).toEqual(['001', '002', '003']);
+    expect(db.proj.map((p) => p.no)).toEqual(['RFQ-2611-001', 'RFQ-2611-002', 'RFQ-2611-003']);
+    expect(db.seq).toBe(3);
+    expect(formatSuratTugasNomor(db.suratTugas)).toBe('001/SDP/ST/VII/2026');
+    expect(formatSuratJalanNomor(db.suratTugas)).toBe('001/SDP-TK/VII/2026');
+    expect(formatJsaNomor(db.suratTugas)).toBe('001/SDP/JSA/VII/2026');
+    expect(db.docArchives).toHaveLength(0);
+    // Tiap SO terhubung ke proyek bernomor sama.
+    db.joSoRecords.forEach((r) => {
+      const p = db.proj.find((x) => x.id === r.projectId);
+      expect(p?.joSoId).toBe(r.id);
+      expect(p?.po?.name).toBe(r.poNo);
+    });
+  });
 });
 
 describe('laporan per instalasi', () => {
