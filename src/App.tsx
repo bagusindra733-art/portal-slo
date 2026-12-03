@@ -1916,6 +1916,8 @@ export default function App() {
               visibleProjects={layananProjects}
               myInspectorId={session.inspectorId || activeInspectorId}
               pjtName={session.pjtName || session.name}
+              userName={session.name}
+              userPhotoUrl={session.photoURL}
               onOpenProject={handleOpenProject}
               onNavigate={handleNavigate}
             />
