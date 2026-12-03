@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, Camera } from 'lucide-react';
 import type { UserSession } from '../types/portal';
-import { inisialNama, tanggalPanjang, waktuSapaan, type WaktuSapaan } from '../utils/overviewUtils';
+import { tanggalPanjang, waktuSapaan, type WaktuSapaan } from '../utils/overviewUtils';
+import { Avatar } from './Avatar';
 
 type Role = UserSession['role'];
 
@@ -25,12 +26,13 @@ interface GreetingBannerProps {
   role: Role;
   /** Foto profil (bila ada, mis. akun Google); bila kosong atau gagal dimuat dipakai inisial nama. */
   fotoUrl?: string;
+  /** Bila diisi, tampil tombol kamera di foto untuk mengganti foto profil. */
+  onUbahFoto?: () => void;
 }
 
 /** Sapaan di bagian atas dashboard: waktu (pagi/siang/sore/malam), tanggal, nama & peran user yang login. */
-export function GreetingBanner({ nama, role, fotoUrl }: GreetingBannerProps) {
+export function GreetingBanner({ nama, role, fotoUrl, onUbahFoto }: GreetingBannerProps) {
   const [now, setNow] = useState(() => new Date());
-  const [fotoGagal, setFotoGagal] = useState(false);
 
   // Perbarui tiap menit agar sapaan ikut berganti bila halaman dibiarkan terbuka.
   useEffect(() => {
@@ -39,7 +41,6 @@ export function GreetingBanner({ nama, role, fotoUrl }: GreetingBannerProps) {
   }, []);
 
   const waktu = waktuSapaan(now);
-  const tampilFoto = Boolean(fotoUrl) && !fotoGagal;
   const namaTampil = nama?.trim() || 'Pengguna';
 
   return (
@@ -49,26 +50,27 @@ export function GreetingBanner({ nama, role, fotoUrl }: GreetingBannerProps) {
     >
       <div className="flex items-center gap-4 sm:gap-5">
         <div className="relative shrink-0">
-          {tampilFoto ? (
-            <img
-              src={fotoUrl}
-              alt={namaTampil}
-              referrerPolicy="no-referrer"
-              onError={() => setFotoGagal(true)}
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-4 border-white/80 bg-white/20"
-            />
-          ) : (
-            <div
-              aria-hidden="true"
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-white/80 bg-white/15 flex items-center justify-center font-display text-xl sm:text-2xl font-extrabold tracking-wide"
-            >
-              {inisialNama(namaTampil)}
-            </div>
-          )}
+          <Avatar
+            nama={namaTampil}
+            fotoUrl={fotoUrl}
+            className="w-16 h-16 sm:w-20 sm:h-20 border-4 border-white/80"
+            teksClassName="text-xl sm:text-2xl bg-white/15"
+          />
           <span
             title="Sedang aktif"
             className="absolute bottom-0.5 right-0.5 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-emerald-400 border-2 border-white"
           />
+          {onUbahFoto && (
+            <button
+              type="button"
+              onClick={onUbahFoto}
+              title="Ubah foto profil"
+              aria-label="Ubah foto profil"
+              className="absolute top-0 right-0 w-6 h-6 rounded-full bg-white text-blue-700 shadow flex items-center justify-center hover:bg-blue-50 cursor-pointer"
+            >
+              <Camera className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         <div className="min-w-0">

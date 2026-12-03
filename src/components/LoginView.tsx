@@ -74,6 +74,7 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
         role: matched.role,
         inspectorId: matched.inspectorId,
         pjtName: matched.pjtName,
+        photoURL: matched.photoURL,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal masuk. Coba lagi.');

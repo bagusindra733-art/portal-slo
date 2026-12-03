@@ -61,6 +61,7 @@ interface DashboardOverviewProps {
   /** Nama & foto user yang login, untuk sapaan di bagian atas. */
   userName: string;
   userPhotoUrl?: string;
+  onUbahFoto?: () => void;
   onOpenProject: (projectId: string, row?: 'prep_docs' | 'director') => void;
   onNavigate: (tab: string) => void;
 }
@@ -333,6 +334,7 @@ export function DashboardOverview({
   pjtName,
   userName,
   userPhotoUrl,
+  onUbahFoto,
   onOpenProject,
   onNavigate,
 }: DashboardOverviewProps) {
@@ -585,7 +587,7 @@ export function DashboardOverview({
 
   return (
     <div className="ov-stagger flex flex-col gap-5">
-      <GreetingBanner nama={userName} role={role} fotoUrl={userPhotoUrl} />
+      <GreetingBanner nama={userName} role={role} fotoUrl={userPhotoUrl} onUbahFoto={onUbahFoto} />
       {/* Banner ringkasan */}
       <section className="order-[-1] lg:order-none rounded-2xl bg-gradient-to-br from-[#0F1E3D] to-[#172F63] border-b-4 border-b-yellow-400 p-5 shadow-sm">
         <div className="flex flex-wrap items-end justify-between gap-2">
