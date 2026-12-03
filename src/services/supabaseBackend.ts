@@ -22,6 +22,8 @@ interface ProfileRow {
   inspector_id: string;
   pjt_name: string;
   aktif: boolean;
+  /** Foto profil (data-URL JPEG); '' bila belum ada. Kolom baru (migrasi 0005), jadi bisa tidak ada di database lama. */
+  foto?: string;
 }
 
 const toEmail = (username: string) => `${username.trim().toLowerCase()}@${AUTH_EMAIL_DOMAIN}`;
@@ -112,7 +114,19 @@ export async function sbLogin(username: string, password: string): Promise<Porta
     group: p.grp,
     ...(p.inspector_id ? { inspectorId: p.inspector_id } : {}),
     ...(p.pjt_name ? { pjtName: p.pjt_name } : {}),
+    ...(p.foto ? { photoURL: p.foto } : {}),
   };
+}
+
+/** Simpan / hapus (dataUrl '') foto profil milik sendiri lewat fungsi database set_my_foto (migrasi 0005). */
+export async function sbSetFoto(dataUrl: string): Promise<void> {
+  const { error } = await getSupabase().rpc('set_my_foto', { p_foto: dataUrl });
+  if (!error) return;
+  if (error.code === 'PGRST202' || error.code === '42883') {
+    throw new Error('Fitur foto profil belum aktif di server. Jalankan migrasi 0005_foto_profil.sql di Supabase.');
+  }
+  if (error.code === '42501') throw new Error('Akun Anda tidak berwenang mengubah foto.');
+  throw new Error('Gagal menyimpan foto. Periksa internet lalu coba lagi.');
 }
 
 export async function sbChangePassword(oldPw: string, newPw: string): Promise<void> {
@@ -140,7 +154,10 @@ const toManaged = (p: ProfileRow): ManagedAccount => ({
 });
 
 export async function sbListAccounts(): Promise<ManagedAccount[]> {
-  const { data, error } = await getSupabase().from('profiles').select('*').order('username');
+  const { data, error } = await getSupabase()
+    .from('profiles')
+    .select('id, username, nama, email, role, grp, inspector_id, pjt_name, aktif')
+    .order('username');
   if (error) throw new Error('Gagal memuat daftar akun.');
   return (data as ProfileRow[]).map(toManaged);
 }

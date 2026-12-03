@@ -1,4 +1,5 @@
 import { PortalAccount } from '../types/portal';
+import { simpanFotoLokal } from '../utils/fotoProfil';
 import { AUTH_BACKEND, DB_BACKEND, FILES_BACKEND, FILES_GAS_FALLBACK } from './backendConfig';
 import {
   sbAccessToken,
@@ -16,6 +17,7 @@ import {
   sbResetPassword,
   sbSaveAccount,
   sbSessionValid,
+  sbSetFoto,
   sbWatchSignedOut,
   type SbDbReply,
 } from './supabaseBackend';
@@ -346,4 +348,17 @@ export async function changeOwnPassword(oldPassword: string, newPassword: string
   if (useSbAuth) return sbChangePassword(oldPassword, newPassword);
   const data = await callWithSession({ action: 'changePassword', oldPassword, newPassword });
   needOk(data, 'Gagal mengganti password.');
+}
+
+/**
+ * Semua pengguna: simpan atau hapus (dataUrl '') foto profil sendiri.
+ * Mode Supabase -> tersimpan di server (ikut terbaca di perangkat lain). Mode Google Sheet -> hanya di browser ini.
+ */
+export async function saveOwnPhoto(username: string | undefined, dataUrl: string): Promise<'server' | 'perangkat'> {
+  if (useSbAuth) {
+    await sbSetFoto(dataUrl);
+    return 'server';
+  }
+  simpanFotoLokal(username, dataUrl);
+  return 'perangkat';
 }
