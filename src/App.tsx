@@ -72,6 +72,9 @@ import { useServerSync } from './hooks/useServerSync';
 import { clearPersistedUi } from './hooks/usePersistedState';
 import { contohPelanggan, contohPenawaran, contohSalesOrder } from './data/contohPenjualan';
 import { GantiPasswordModal } from './components/GantiPasswordModal';
+import { FotoProfilModal } from './components/FotoProfilModal';
+import { Avatar } from './components/Avatar';
+import { bacaFotoLokal } from './utils/fotoProfil';
 import { IdleWarningModal } from './components/IdleWarningModal';
 import { useIdleLogout } from './hooks/useIdleLogout';
 import { lazyRetry } from './utils/lazyRetry';
@@ -522,6 +525,7 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [printingGlobal, setPrintingGlobal] = useState(false);
   const [changePwOpen, setChangePwOpen] = useState(false);
+  const [fotoOpen, setFotoOpen] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
   /** Mencegah klik ganda "Pilih Pekerjaan" saat nomor proyek sedang diambil dari server. */
   const pilihBusyRef = useRef(false);
@@ -560,7 +564,10 @@ export default function App() {
 
   const alerts = useMemo(() => computeAlerts(db.insp, db.tools), [db.insp, db.tools]);
 
-  const handlePortalLogin = (newSession: UserSession) => {
+  const handlePortalLogin = (loginSession: UserSession) => {
+    // Foto dari server (Supabase); bila tidak ada, foto yang tersimpan di browser ini (mode Google Sheet).
+    const photoURL = loginSession.photoURL || bacaFotoLokal(loginSession.username) || undefined;
+    const newSession: UserSession = photoURL ? { ...loginSession, photoURL } : loginSession;
     try {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(newSession));
     } catch {
@@ -574,6 +581,20 @@ export default function App() {
     }
     setActiveTab('overview');
     showToast(`Selamat datang, ${newSession.name}`);
+  };
+
+  /** Foto profil diganti/dihapus (url ''): perbarui sesi di layar dan salinan untuk refresh (F5). */
+  const handleFotoSaved = (url: string) => {
+    setSession((prev) => {
+      if (!prev) return prev;
+      const next: UserSession = { ...prev, photoURL: url || undefined };
+      try {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+      } catch {
+        /* abaikan */
+      }
+      return next;
+    });
   };
 
   const handleLogout = async () => {
@@ -1744,7 +1765,16 @@ export default function App() {
           </div>
 
           <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2.5 flex items-center justify-between gap-2">
-            <div className="min-w-0">
+            <button
+              type="button"
+              onClick={() => setFotoOpen(true)}
+              title="Ubah foto profil"
+              aria-label="Ubah foto profil"
+              className="shrink-0 rounded-full ring-2 ring-white/20 hover:ring-white/50 transition-shadow cursor-pointer"
+            >
+              <Avatar nama={session.name} fotoUrl={session.photoURL} className="w-9 h-9" teksClassName="text-xs" />
+            </button>
+            <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-white truncate">{session.name}</div>
               <div className="text-xs text-slate-400 truncate">
                 {ROLE_LABELS[db.role]}
@@ -1918,6 +1948,7 @@ export default function App() {
               pjtName={session.pjtName || session.name}
               userName={session.name}
               userPhotoUrl={session.photoURL}
+              onUbahFoto={() => setFotoOpen(true)}
               onOpenProject={handleOpenProject}
               onNavigate={handleNavigate}
             />
@@ -2308,6 +2339,16 @@ export default function App() {
       })()}
 
       {changePwOpen && <GantiPasswordModal onClose={() => setChangePwOpen(false)} onToast={showToast} />}
+      {fotoOpen && session && (
+        <FotoProfilModal
+          nama={session.name}
+          username={session.username}
+          fotoUrl={session.photoURL}
+          onSaved={handleFotoSaved}
+          onClose={() => setFotoOpen(false)}
+          onToast={showToast}
+        />
+      )}
 
       {idle.secondsLeft !== null && (
         <IdleWarningModal
