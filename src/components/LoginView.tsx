@@ -86,7 +86,26 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
   const shownError = error || authError;
 
   return (
-    <div className="flex min-h-dvh w-full flex-col items-center bg-gradient-to-b from-amber-50 via-amber-50/40 to-white px-4 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] font-sans lg:justify-center lg:px-8 lg:py-10">
+    <div className="relative isolate flex min-h-dvh w-full flex-col items-center overflow-hidden bg-slate-50 px-4 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] font-sans lg:justify-center lg:px-8 lg:py-10">
+      {/* Latar: cahaya biru & amber lembut + pola titik halus (dekoratif) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-20"
+        style={{
+          background:
+            'radial-gradient(60rem 38rem at 8% -5%, rgba(30,58,138,0.13), transparent 62%), radial-gradient(52rem 34rem at 100% 105%, rgba(217,119,6,0.14), transparent 62%), linear-gradient(180deg, #f8fafc 0%, #eef2f8 100%)',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(30,58,138,0.16) 1px, transparent 1.2px)',
+          backgroundSize: '22px 22px',
+          WebkitMaskImage: 'radial-gradient(ellipse 70% 60% at 50% 45%, #000 0%, transparent 75%)',
+          maskImage: 'radial-gradient(ellipse 70% 60% at 50% 45%, #000 0%, transparent 75%)',
+        }}
+      />
       {/* Sambutan */}
       <header className="text-center">
         <h2 className="font-login text-2xl font-extrabold leading-[1.1] tracking-[-0.02em] text-slate-900 sm:text-3xl lg:text-[2rem]">
@@ -97,7 +116,11 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
 
       <div className="relative mt-6 flex w-full max-w-[1100px] flex-col items-center lg:mt-8 lg:flex-row lg:items-end lg:justify-center">
         {/* Petugas: di HP mengintip dari balik kartu, di layar lebar berdiri di depan kartu */}
-        <div className="relative z-0 w-full max-w-xs lg:z-20 lg:-mr-28 lg:w-auto lg:max-w-none lg:shrink-0">
+        <div className="relative z-0 w-full max-w-[15rem] lg:z-20 lg:-mr-20 lg:w-auto lg:max-w-none lg:shrink-0">
+          <div
+            aria-hidden="true"
+            className="absolute bottom-2 left-1/2 hidden h-[88%] w-[120%] -translate-x-1/2 rounded-full bg-gradient-to-t from-[#1E3A8A]/10 via-white/70 to-transparent blur-2xl lg:block"
+          />
           <div
             aria-hidden="true"
             className="absolute bottom-0 left-1/2 hidden h-4 w-3/4 -translate-x-1/2 translate-y-1/2 rounded-full bg-slate-900/25 blur-md lg:block"
@@ -108,14 +131,14 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
             width={760}
             height={941}
             fetchPriority="high"
-            className="relative mx-auto block h-72 w-full object-cover object-top drop-shadow-[0_16px_16px_rgba(15,30,61,0.25)] lg:h-[min(74vh,720px)] lg:w-auto lg:object-contain"
+            className="relative mx-auto block h-52 w-full object-cover object-top drop-shadow-[0_16px_16px_rgba(15,30,61,0.25)] lg:h-[min(52vh,470px)] lg:w-auto lg:object-contain"
           />
         </div>
 
         {/* Kartu form */}
         <main className="relative z-10 -mt-10 w-full max-w-[460px] lg:mt-0 lg:max-w-[520px]">
           <div aria-hidden="true" className="absolute inset-0 translate-x-3 translate-y-3 rounded-3xl bg-[#1E3A8A]/15" />
-          <div className="relative rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_30px_60px_-24px_rgba(15,30,61,0.35)] sm:p-8 lg:py-10 lg:pl-32 lg:pr-10">
+          <div className="relative rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_30px_60px_-24px_rgba(15,30,61,0.35)] sm:p-8 lg:py-9 lg:pl-24 lg:pr-10">
             <img
               src={LOGO.kiri}
               alt="PT. Sabda Duta Paramitha"
