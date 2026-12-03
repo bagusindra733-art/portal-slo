@@ -69,3 +69,23 @@ describe('salesOrderDariPenawaran', () => {
     expect(so.ppnRate).toBe(0);
   });
 });
+
+describe('format nomor dari nomor urut (penomoran server)', () => {
+  it('nomor PO: urut 3 digit, bulan romawi, tahun dari tanggal', async () => {
+    const { formatNoPO } = await import('../penawaranUtils');
+    expect(formatNoPO(41, '2026-07-15')).toBe('041/WO/SDP/VII/2026');
+    expect(formatNoPO(1, '2027-01-02')).toBe('001/WO/SDP/I/2027');
+    expect(formatNoPO(1234, '2026-12-31')).toBe('1234/WO/SDP/XII/2026');
+  });
+
+  it('nomor penawaran: urut tanpa nol di depan', async () => {
+    const { formatNoPenawaran } = await import('../penawaranUtils');
+    expect(formatNoPenawaran(7, '2026-03-05')).toBe('7/SDP/PNW/III/2026');
+  });
+
+  it('format dan usulan lokal menghasilkan nomor yang sama untuk urut yang sama', async () => {
+    const { formatNoPO, suggestNoPO } = await import('../penawaranUtils');
+    const recs = [{ poNo: '041/WO/SDP/VII/2026', poDate: '2026-07-10' }];
+    expect(suggestNoPO(recs, '2026-07-24')).toBe(formatNoPO(42, '2026-07-24'));
+  });
+});
