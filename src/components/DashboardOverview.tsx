@@ -294,10 +294,10 @@ function KpiTile({
   valueCls?: string;
   onClick?: () => void;
 }) {
-  const cls = 'w-full h-full text-left rounded-xl bg-white/10 px-4 py-3 text-white ring-1 ring-white/15';
+  const cls = 'w-full h-full text-left rounded-xl bg-white/[0.07] px-4 py-3.5 text-white ring-1 ring-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]';
   const body = (
     <>
-      <span className="block text-xs font-semibold text-blue-100">{label}</span>
+      <span className="block text-xs font-semibold uppercase tracking-wide text-blue-200">{label}</span>
       <span className={`block font-display text-3xl font-extrabold tabular-nums leading-tight mt-0.5 ${valueCls}`}>
         <CountUp value={value} />
       </span>
@@ -305,7 +305,7 @@ function KpiTile({
     </>
   );
   return onClick ? (
-    <button type="button" onClick={onClick} className={`${cls} cursor-pointer hover:bg-white/15 transition`}>
+    <button type="button" onClick={onClick} className={`${cls} cursor-pointer hover:bg-white/[0.12] hover:ring-yellow-300/40 transition`}>
       {body}
     </button>
   ) : (
@@ -582,6 +582,14 @@ export function DashboardOverview({
     direktur: 'Ringkasan eksekutif',
   };
 
+  const syncDot = /^Gagal/.test(syncLabel)
+    ? 'bg-red-400'
+    : /^(Menyimpan|Memuat)/.test(syncLabel)
+    ? 'bg-amber-300 animate-pulse'
+    : /^Lokal/.test(syncLabel)
+    ? 'bg-slate-400'
+    : 'bg-emerald-400';
+
   const topAlerts = alerts.slice(0, 3);
   const persenTerbit = tahap.total ? Math.round((tahap.terbit / tahap.total) * 100) : 0;
 
@@ -589,11 +597,21 @@ export function DashboardOverview({
     <div className="ov-stagger flex flex-col gap-5">
       <GreetingBanner nama={userName} role={role} fotoUrl={userPhotoUrl} onUbahFoto={onUbahFoto} />
       {/* Banner ringkasan */}
-      <section className="order-[-1] lg:order-none rounded-2xl bg-gradient-to-br from-[#0F1E3D] to-[#172F63] border-b-4 border-b-yellow-400 p-5 shadow-sm">
-        <div className="flex flex-wrap items-end justify-between gap-2">
+      <section className="order-[-1] lg:order-none relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B1221] via-[#0F1E3D] to-[#172F63] border-b-4 border-b-yellow-400 p-5 sm:p-6 shadow-[0_16px_32px_-16px_rgba(11,18,33,0.6)] ring-1 ring-white/5">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.16),transparent_65%)]"
+        />
+        <div className="relative flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-extrabold text-white">Apa yang perlu dikerjakan sekarang</h2>
-            <p className="text-xs text-blue-100 mt-0.5">
+            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-yellow-300">
+              <span aria-hidden="true" className="w-5 h-0.5 rounded-full bg-yellow-300" />
+              Fokus hari ini
+            </span>
+            <h2 className="mt-1.5 font-display text-lg sm:text-xl font-extrabold tracking-tight text-white">
+              Apa yang perlu dikerjakan sekarang
+            </h2>
+            <p className="text-xs text-blue-100 mt-1">
               Tampilan untuk <b className="text-white">{ROLE_LABELS[role]}</b>
               {macetTotal > 0 && (
                 <>
@@ -605,9 +623,12 @@ export function DashboardOverview({
               )}
             </p>
           </div>
-          <span className="text-xs text-blue-200">{syncLabel}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 ring-1 ring-white/15 px-2.5 py-1 text-xs font-medium text-blue-100">
+            <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${syncDot}`} />
+            {syncLabel}
+          </span>
         </div>
-        <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="relative mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
           <KpiTile
             label="Pekerjaan aktif"
             value={aktif}
