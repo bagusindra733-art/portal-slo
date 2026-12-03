@@ -60,7 +60,7 @@ import {
 } from './utils/portalUtils';
 import { blobToDataUrl, clearLocalVault, deleteVaultFile, putVaultFile } from './utils/fileVault';
 import { formatNoPenawaran, newId, sinkronKlasifikasiDariPenawaran, suggestNoPenawaran, tahunBulanDari } from './utils/penawaranUtils';
-import { ambilNomorBebas } from './services/nomorApi';
+import { ambilNomorBebas, ambilNomorUrut } from './services/nomorApi';
 import { printWithPdfFallback } from './utils/pdfExport';
 import { serverLogout, hasSessionToken, setAuthExpiredHandler } from './services/accountApi';
 import { LoginView } from './components/LoginView';
@@ -522,6 +522,8 @@ export default function App() {
   const [printingGlobal, setPrintingGlobal] = useState(false);
   const [changePwOpen, setChangePwOpen] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
+  /** Mencegah klik ganda "Pilih Pekerjaan" saat nomor proyek sedang diambil dari server. */
+  const pilihBusyRef = useRef(false);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -737,7 +739,26 @@ export default function App() {
   };
 
   /** Daftar Pekerjaan → Pilih Pekerjaan: Admin menentukan PJT (Kusno / Fauzan), proyek dibuat bila belum ada, lalu diteruskan ke PJT. */
-  const handlePilihPekerjaan = (target: { recId?: string; projectId?: string }, pjtName: string, note: string) => {
+  const handlePilihPekerjaan = async (target: { recId?: string; projectId?: string }, pjtName: string, note: string) => {
+    if (pilihBusyRef.current) return;
+    // Proyek baru (nomor RFQ-yymm-NNN, yang juga jadi nomor urut Surat Tugas/JSA/Surat Jalan) mengambil nomor
+    // urut dari server (atomik) — hanya bila proyeknya memang belum ada. Bila server tidak dipakai: cara lama.
+    let urutServer: number | null = null;
+    const recNow = target.recId ? db.joSoRecords.find((r) => r.id === target.recId) : undefined;
+    const projNow = db.proj.find((p) => p.id === target.projectId || (recNow && (p.id === recNow.projectId || p.joSoId === recNow.id)));
+    if (!projNow && recNow) {
+      pilihBusyRef.current = true;
+      try {
+        const hasil = await ambilNomorUrut('proyek', 0);
+        if (hasil.status === 'gagal') {
+          showToast(hasil.pesan);
+          return;
+        }
+        if (hasil.status === 'server') urutServer = hasil.urut;
+      } finally {
+        pilihBusyRef.current = false;
+      }
+    }
     let label = '';
     setDb((prev) => {
       const rec = target.recId ? prev.joSoRecords.find((r) => r.id === target.recId) : undefined;
@@ -745,8 +766,9 @@ export default function App() {
       let nextSeq = prev.seq;
       let created = false;
       if (!proj && rec) {
-        proj = syncJoSoToProject(rec, undefined, prev.seq + 1);
-        nextSeq = prev.seq + 1;
+        const urut = urutServer ?? prev.seq + 1;
+        proj = syncJoSoToProject(rec, undefined, urut);
+        nextSeq = Math.max(prev.seq, urut);
         created = true;
       }
       if (!proj) return prev;
@@ -2044,7 +2066,7 @@ export default function App() {
               inspectors={db.insp}
               pjtName={session.pjtName || session.name}
               myInspectorId={session.inspectorId || activeInspectorId}
-              onPilihPekerjaan={handlePilihPekerjaan}
+              onPilihPekerjaan={(t, pjt, n) => void handlePilihPekerjaan(t, pjt, n)}
               onTunjukLeader={handleTunjukLeader}
               onOpenProject={handleOpenProject}
               onLayananSlo={handleOpenLayananSlo}
