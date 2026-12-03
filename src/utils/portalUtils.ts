@@ -414,6 +414,42 @@ export function formatJsaNomor(st: SuratTugasData): string {
   return `${st.nomorUrut || '001'}/SDP/JSA/${st.nomorBulan}/${st.nomorTahun}`;
 }
 
+const BULAN_ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+export const BULAN_ROMAWI_OPSI: readonly string[] = BULAN_ROMAWI;
+
+/** Bulan romawi (I..XII) dari tanggal ISO; tanggal kosong/tidak valid memakai hari ini. */
+export function bulanRomawiDariIso(tanggalIso: string): string {
+  const d = new Date(`${(tanggalIso || '').slice(0, 10)}T00:00:00`);
+  const bulan = Number.isNaN(d.getTime()) ? new Date().getMonth() : d.getMonth();
+  return BULAN_ROMAWI[bulan];
+}
+
+/** Tahun (4 digit, teks) dari tanggal ISO; tanggal kosong/tidak valid memakai hari ini. */
+export function tahunDariIso(tanggalIso: string): string {
+  const d = new Date(`${(tanggalIso || '').slice(0, 10)}T00:00:00`);
+  return String(Number.isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear());
+}
+
+/** Nomor urut 3 digit dari nomor proyek "RFQ-yymm-NNN" (mis. "RFQ-2611-007" -> "007"); '' bila format tidak dikenal. */
+export function nomorUrutDariProyek(noProyek: string): string {
+  const m = /-(\d{1,6})$/.exec((noProyek || '').trim());
+  return m ? m[1].padStart(3, '0') : '';
+}
+
+/**
+ * Nomor otomatis Surat Tugas / Surat Jalan / JSA untuk satu proyek:
+ * urut = akhiran nomor proyek (atomik dari server), bulan romawi & tahun mengikuti tanggal surat.
+ * Mengembalikan null bila nomor proyek tidak dikenal (nomor lama dibiarkan).
+ */
+export function nomorDokumenProyek(
+  noProyek: string,
+  tanggalIso: string,
+): Pick<SuratTugasData, 'nomorUrut' | 'nomorBulan' | 'nomorTahun'> | null {
+  const urut = nomorUrutDariProyek(noProyek);
+  if (!urut) return null;
+  return { nomorUrut: urut, nomorBulan: bulanRomawiDariIso(tanggalIso), nomorTahun: tahunDariIso(tanggalIso) };
+}
+
 export function seedDatabase(): AppDatabaseState {
   const makeProject = (partial: Partial<Project> & Pick<Project, 'id' | 'no' | 'perusahaan' | 'kota' | 'jenis' | 'sub' | 'kap' | 'status'>): Project => ({
     files: ['NIB', 'NIDI', 'SLD'].map((k) => ({ k, name: `${k.toLowerCase()}-contoh.pdf`, size: 480000 })),
