@@ -28,6 +28,8 @@ import {
   legacyReports,
   mapJoSoStatusToProjectStatus,
   mapProjectStatusToJoSoStatus,
+  nomorDokumenProyek,
+  nomorUrutDariProyek,
   parseJenisInstalasiToProject,
   reportsOfInstalasi,
   routeDoc,
@@ -275,6 +277,32 @@ describe('Surat Tugas / Surat Jalan / JSA', () => {
     expect(formatSuratTugasNomor(s)).toBe('001/SDP/ST/XI/2026');
     expect(formatSuratJalanNomor(s)).toBe('001/SDP-TK/XI/2026');
     expect(formatJsaNomor({ ...s, nomorUrut: '012' })).toBe('012/SDP/JSA/XI/2026');
+  });
+
+  it('nomorUrutDariProyek: akhiran nomor proyek, 3 digit; format asing -> kosong', () => {
+    expect(nomorUrutDariProyek('RFQ-2611-007')).toBe('007');
+    expect(nomorUrutDariProyek('RFQ-2611-1234')).toBe('1234');
+    expect(nomorUrutDariProyek('RFQ-2611-5')).toBe('005');
+    expect(nomorUrutDariProyek('tanpa-angka-')).toBe('');
+    expect(nomorUrutDariProyek('')).toBe('');
+  });
+
+  it('nomorDokumenProyek: urut dari proyek, bulan romawi & tahun dari tanggal surat', () => {
+    expect(nomorDokumenProyek('RFQ-2611-007', '2026-11-05')).toEqual({
+      nomorUrut: '007',
+      nomorBulan: 'XI',
+      nomorTahun: '2026',
+    });
+    expect(nomorDokumenProyek('RFQ-2701-012', '2027-01-31')).toEqual({
+      nomorUrut: '012',
+      nomorBulan: 'I',
+      nomorTahun: '2027',
+    });
+    expect(nomorDokumenProyek('bukan-proyek', '2026-11-05')).toBeNull();
+    const s = st({ ...nomorDokumenProyek('RFQ-2611-007', '2026-12-04')! });
+    expect(formatSuratTugasNomor(s)).toBe('007/SDP/ST/XII/2026');
+    expect(formatSuratJalanNomor(s)).toBe('007/SDP-TK/XII/2026');
+    expect(formatJsaNomor(s)).toBe('007/SDP/JSA/XII/2026');
   });
 });
 
