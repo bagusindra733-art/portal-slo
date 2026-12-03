@@ -11,7 +11,8 @@
 import { AUTH_BACKEND } from './backendConfig';
 import { getSupabase } from './supabaseClient';
 
-export type JenisNomor = 'penawaran' | 'po';
+/** 'proyek' = nomor urut proyek (RFQ-yymm-NNN) yang juga jadi nomor urut ST/JSA/Surat Jalan; berlaku global, tahun = 0. */
+export type JenisNomor = 'penawaran' | 'po' | 'proyek';
 
 export type HasilNomor =
   | { status: 'server'; urut: number }
