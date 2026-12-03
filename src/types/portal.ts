@@ -676,6 +676,8 @@ export interface PortalAccount {
   inspectorId?: string;
   pjtName?: string;
   group: 'Direktur' | 'Admin' | 'Marketing' | 'PJT' | 'Tenaga Teknik';
+  /** Foto profil (data-URL JPEG) bila sudah diunggah. */
+  photoURL?: string;
 }
 
 export interface SheetsSyncMeta {
