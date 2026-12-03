@@ -52,6 +52,7 @@ import {
   getSignedArchives,
   isLeaderReadyForDocs,
   isoToday,
+  nomorDokumenProyek,
   SAVED_DOC_LABELS,
   seedDatabase,
   syncJoSoToProject,
@@ -921,8 +922,18 @@ export default function App() {
       ),
     ];
 
+    // Nomor ST / Surat Jalan / JSA otomatis dari nomor proyek (urut) + tanggal surat (bulan romawi/tahun).
+    // Bila editor sudah memuat proyek ini dengan urut yang sama, bulan & tahun dipertahankan agar tidak bergeser.
+    const nomorAuto = nomorDokumenProyek(project.no, today);
+    const nomorSama =
+      nomorAuto &&
+      db.suratTugas.projectId === project.id &&
+      db.suratTugas.nomorUrut === nomorAuto.nomorUrut;
+    const nomorBaru = nomorAuto && !nomorSama ? nomorAuto : {};
+
     const nextSt: SuratTugasData = {
       ...db.suratTugas,
+      ...nomorBaru,
       projectId: project.id,
       jenisAktif: jenisKey,
       jenisPekerjaan: cfg.jenis,
