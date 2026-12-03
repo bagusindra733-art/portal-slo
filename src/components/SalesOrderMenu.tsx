@@ -29,11 +29,14 @@ import { MobileSortBar } from './MobileSortBar';
 import { teksKapasitasItem } from '../data/katalogInstalasi';
 import { blobToDataUrl, deleteVaultFile, getVaultFile, putVaultFile, triggerDataUrlDownload } from '../utils/fileVault';
 import { namaPelangganLengkap } from './PelangganMenu';
+import { ambilNomorBebas } from '../services/nomorApi';
 import {
   newId,
   penawaranSiapPO,
   salesOrderDariPenawaran,
   suggestNoPO,
+  formatNoPO,
+  tahunBulanDari,
   terbilangRupiah,
 } from '../utils/penawaranUtils';
 import {
@@ -330,6 +333,7 @@ function SalesOrderForm({ mode, record, records, pelanggan, onSave, onBack, onTo
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<{ name: string; title: string; mimeType: string; dataUrl: string } | null>(null);
   const [previewBusy, setPreviewBusy] = useState<string | null>(null);
   /** Berkas yang diunggah di sesi form ini (dibuang dari server bila form ditutup tanpa Save). */
@@ -453,16 +457,41 @@ function SalesOrderForm({ mode, record, records, pelanggan, onSave, onBack, onTo
     onToast(msg);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return;
     if (!rec.poDate) return gagal('po', 'PO Date wajib diisi');
-    // Nomor PO baru selalu dihitung ulang saat disimpan (menghindari bentrok); nomor yang diedit tetap.
-    const poNo = mode === 'edit' ? rec.poNo.trim() : suggestNoPO(records, rec.poDate);
-    if (!poNo) return gagal('po', 'PO No wajib diisi');
-    if (records.some((r) => r.id !== rec.id && (r.poNo || '').trim().toLowerCase() === poNo.toLowerCase())) {
-      return gagal('po', `PO No ${poNo} sudah dipakai`);
+    // Nomor PO yang diedit tetap. Nomor PO BARU diambil dari server di langkah terakhir (setelah semua
+    // isian valid), supaya tidak ada nomor terbuang dan dua orang tidak pernah mendapat nomor yang sama.
+    if (mode === 'edit') {
+      const poEdit = rec.poNo.trim();
+      if (!poEdit) return gagal('po', 'PO No wajib diisi');
+      if (records.some((r) => r.id !== rec.id && (r.poNo || '').trim().toLowerCase() === poEdit.toLowerCase())) {
+        return gagal('po', `PO No ${poEdit} sudah dipakai`);
+      }
     }
     const dp = Number(rec.dp);
     if (!Number.isFinite(dp) || dp < 0 || dp > 100) return gagal('po', 'DP harus antara 0 dan 100 (%)');
+
+    let poNo = rec.poNo.trim();
+    if (mode !== 'edit') {
+      setSaving(true);
+      try {
+        const dariServer = await ambilNomorBebas(
+          'po',
+          rec.poDate,
+          formatNoPO,
+          (t) => tahunBulanDari(t).year,
+          (n) => records.some((r) => (r.poNo || '').trim().toLowerCase() === n.toLowerCase()),
+        );
+        poNo = dariServer ?? suggestNoPO(records, rec.poDate);
+      } catch (err) {
+        setSaving(false);
+        return gagal('po', err instanceof Error ? err.message : 'Gagal mengambil nomor PO');
+      }
+      setSaving(false);
+    }
+    if (!poNo) return gagal('po', 'PO No wajib diisi');
+
     hapusRef.current.forEach((id) => void deleteVaultFile(id));
     hapusRef.current = [];
     baruRef.current = [];
@@ -475,8 +504,8 @@ function SalesOrderForm({ mode, record, records, pelanggan, onSave, onBack, onTo
         Back
       </button>
       {!readOnly && (
-        <button type="button" onClick={handleSave} className={btnViolet}>
-          Save
+        <button type="button" onClick={() => void handleSave()} disabled={saving} className={`${btnViolet} disabled:opacity-60`}>
+          {saving ? 'Menyimpan…' : 'Save'}
         </button>
       )}
     </div>

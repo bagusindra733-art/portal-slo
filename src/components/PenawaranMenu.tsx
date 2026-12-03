@@ -53,8 +53,11 @@ import {
   terbilangRupiah,
   newId,
   suggestNoPenawaran,
+  formatNoPenawaran,
+  tahunBulanDari,
 } from '../utils/penawaranUtils';
 import { isoToday } from '../utils/portalUtils';
+import { ambilNomorBebas } from '../services/nomorApi';
 
 const inputCls =
   'w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
@@ -295,6 +298,7 @@ export function InputPenawaran({ records, pelanggan, editingId, onSave, onAddPel
   const editing = editingId ? records.find((r) => r.id === editingId) : undefined;
   const [tab, setTab] = useState<TabKey>('header');
   const [addPelOpen, setAddPelOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState(() => {
     const tanggal = editing?.tanggal ?? isoToday();
@@ -395,19 +399,42 @@ export function InputPenawaran({ records, pelanggan, editingId, onSave, onAddPel
   };
 
   /* ---- simpan ---- */
-  const handleSave = () => {
-    // Nomor baru selalu dihitung ulang saat disimpan (menghindari bentrok); nomor penawaran yang diedit tetap.
-    const no = editing ? form.noPenawaran.trim() : suggestNoPenawaran(records, form.tanggal);
+  const handleSave = async () => {
+    if (saving) return;
+    // Nomor penawaran yang diedit tetap. Nomor penawaran BARU diambil dari server di langkah terakhir
+    // (setelah semua isian valid), supaya tidak ada nomor terbuang dan dua orang tidak pernah kembar.
+    const noEdit = editing ? form.noPenawaran.trim() : '';
     if (!form.tanggal) return (setTab('header'), onToast('Tanggal SuratPenawaran wajib diisi'));
-    if (!no) return (setTab('header'), onToast('No SuratPenawaran wajib diisi'));
-    if (records.some((r) => r.id !== editingId && r.noPenawaran.trim().toLowerCase() === no.toLowerCase())) {
-      return (setTab('header'), onToast(`No SuratPenawaran ${no} sudah dipakai`));
+    if (editing) {
+      if (!noEdit) return (setTab('header'), onToast('No SuratPenawaran wajib diisi'));
+      if (records.some((r) => r.id !== editingId && r.noPenawaran.trim().toLowerCase() === noEdit.toLowerCase())) {
+        return (setTab('header'), onToast(`No SuratPenawaran ${noEdit} sudah dipakai`));
+      }
     }
     const pel = pelanggan.find((p) => p.id === form.pelangganId);
     if (!pel) return (setTab('header'), onToast('Pilih Pelanggan terlebih dahulu'));
     if (editingItemId) return (setTab('detail'), onToast('Selesaikan dulu perubahan item (klik Update) atau hapus item tersebut'));
     const tanpaJenis = items.find((it) => kategoriItemPenawaran(it) === 'jasa' && !it.jenisInstalasi);
     if (tanpaJenis) return (setTab('detail'), onToast(`Pilih Jenis Instalasi untuk item "${tanpaJenis.nama}"`));
+
+    let no = noEdit;
+    if (!editing) {
+      setSaving(true);
+      try {
+        const dariServer = await ambilNomorBebas(
+          'penawaran',
+          form.tanggal,
+          formatNoPenawaran,
+          (t) => tahunBulanDari(t).year,
+          (n) => records.some((r) => r.noPenawaran.trim().toLowerCase() === n.toLowerCase()),
+        );
+        no = dariServer ?? suggestNoPenawaran(records, form.tanggal);
+      } catch (err) {
+        setSaving(false);
+        return onToast(err instanceof Error ? err.message : 'Gagal mengambil nomor penawaran');
+      }
+      setSaving(false);
+    }
 
     const now = new Date().toISOString();
     onSave({
@@ -439,8 +466,8 @@ export function InputPenawaran({ records, pelanggan, editingId, onSave, onAddPel
       <button type="button" onClick={onBack} className={btnCyan}>
         Back
       </button>
-      <button type="button" onClick={handleSave} className={btnViolet}>
-        Save
+      <button type="button" onClick={() => void handleSave()} disabled={saving} className={`${btnViolet} disabled:opacity-60`}>
+        {saving ? 'Menyimpan…' : 'Save'}
       </button>
     </div>
   );
