@@ -98,3 +98,18 @@ Catatan perilaku: nilai `jsonb` tidak mempertahankan urutan kunci atau spasi, da
 - Validasi token Supabase di `Code.gs` diuji dengan simulasi (valid, cache, 401, akun nonaktif).
 - Tahap 3: logika `put-db` diuji di Node dengan klien Supabase tiruan (autentikasi, versi usang/CONFLICT, FORBIDDEN, balapan penulis, `RBAC_MODE=log`, peran dari profil bukan dari klien); `migrate-db.mjs` diuji terhadap server tiruan (salin, tolak bila terisi, `--force`, ekspor, `--to-gas`).
 - **Belum diuji** (butuh proyek Supabase nyata): Edge Function di Deno, fungsi SQL `put_app_db` dan migrasi `0002_app_db.sql`, `supabase-js` di browser, skrip impor/salin (file dan database) ke Supabase sungguhan, dan CSP produksi. Jalankan checklist tiap tahap di atas.
+
+## Penomoran dokumen atomik (Penawaran & PO)
+
+Nomor penawaran dan nomor PO kini diambil dari database lewat fungsi `ambil_nomor` (migrasi `0003_penomoran.sql`),
+bukan dihitung "terbesar + 1" di browser. Dua orang yang menyimpan bersamaan tidak akan pernah mendapat nomor yang sama.
+
+1. Jalankan `supabase/migrations/0003_penomoran.sql` di SQL Editor. Aman diulang: isi awal counter diambil dari nomor
+   terbesar yang sudah ada di `app_db` per tahun, dan hanya menaikkan.
+2. Deploy frontend. Selama migrasi belum dijalankan, portal otomatis memakai penghitungan lama (tidak error).
+3. Bila ada yang membuat dokumen di antara langkah 1 dan 2 (versi lama), jalankan ulang 0003 supaya counter menyusul.
+4. Nomor hanya diambil saat tombol **Save** ditekan (dokumen baru) dan saat **Salin penawaran**. Nomor yang sudah
+   diambil tetapi dokumennya gagal tersimpan tidak dipakai ulang, jadi bisa ada celah di urutan. Itu disengaja.
+5. Hanya berlaku bila `VITE_AUTH_BACKEND=supabase`. Mode Google Sheet tetap memakai penghitungan lama.
+
+Cek cepat di SQL Editor: `select * from public.nomor_counter order by jenis, tahun;`
