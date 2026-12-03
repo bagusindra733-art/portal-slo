@@ -350,3 +350,35 @@ export function hitungJenis(projects: Project[]): { Pembangkit: number; TT: numb
     TM: projects.filter((p) => p.jenis === 'TM').length,
   };
 }
+
+/* ---------- Sapaan di dashboard ---------- */
+
+export type WaktuSapaan = 'pagi' | 'siang' | 'sore' | 'malam';
+
+/** Pagi 04.00-10.59, siang 11.00-14.59, sore 15.00-17.59, selain itu malam. */
+export function waktuSapaan(d: Date): WaktuSapaan {
+  const h = d.getHours();
+  if (h >= 4 && h < 11) return 'pagi';
+  if (h >= 11 && h < 15) return 'siang';
+  if (h >= 15 && h < 18) return 'sore';
+  return 'malam';
+}
+
+/** Tanggal panjang berbahasa Indonesia, mis. "Jumat, 4 Desember 2026". */
+export function tanggalPanjang(d: Date): string {
+  const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  return `${HARI[d.getDay()]}, ${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** Inisial (maks. 2 huruf) dari nama; gelar di depan/belakang ("Ir.", "ST") dilewati. */
+export function inisialNama(nama: string): string {
+  const kata = (nama || '')
+    .replace(/,.*$/, '')
+    .split(/\s+/)
+    .filter((k) => k && !/^(ir|dr|drs|h|hj|prof)\.?$/i.test(k));
+  if (kata.length === 0) return '?';
+  const a = kata[0][0];
+  const b = kata.length > 1 ? kata[kata.length - 1][0] : '';
+  return (a + b).toUpperCase();
+}
