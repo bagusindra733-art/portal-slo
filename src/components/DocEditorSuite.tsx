@@ -49,6 +49,8 @@ import {
   isSamePersonName,
   isoToday,
   isProjectSignedByDirector,
+  BULAN_ROMAWI_OPSI,
+  nomorDokumenProyek,
   suratJalanPetugas,
   suratTugasPetugas,
   syncJsaWithSuratTugas,
@@ -94,7 +96,6 @@ interface DocEditorSuiteProps {
   autoSignedPdf?: { onDone: (serverOk: boolean) => void };
 }
 
-const BULAN_NUMS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 const TAHUN_NUMS = Array.from({ length: 101 }, (_, i) => String(2000 + i));
 const QTY_NUMS = Array.from({ length: 20 }, (_, i) => String(i + 1));
 const NAMA_PDF: Record<DocTab, string> = {
@@ -195,6 +196,8 @@ export function DocEditorSuite({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readOnly, stPetugas, jsa.ketua, jsa.pelaksana, suratJalan.keeper]);
 
+  // Nomor otomatis bila dokumen terhubung ke proyek: urut = akhiran nomor proyek, bulan/tahun mengikuti tanggal surat.
+  const nomorOtomatis = Boolean(suratTugas.projectId && projects.some((x) => x.id === suratTugas.projectId));
   const stNomor = formatSuratTugasNomor(suratTugas);
   const sjNomor = formatSuratJalanNomor(suratTugas);
   const jsaNomor = formatJsaNomor(suratTugas);
@@ -458,7 +461,7 @@ export function DocEditorSuite({
     const satuanCandidate =
       cfg.satuanOpsi.find((s) => p.kap.toLowerCase().includes(s.toLowerCase())) || cfg.satuan;
 
-    const seqNum = p.no.split('-').pop() || suratTugas.nomorUrut;
+    const nomorAuto = nomorDokumenProyek(p.no, suratTugas.tgl || isoToday());
 
     const nextPjt = p.pjtName || suratTugas.pjt;
     // Kolom 1 = Leader, kolom 2, 3, dst = anggota
@@ -473,7 +476,7 @@ export function DocEditorSuite({
       ...suratTugas,
       projectId: p.id,
       jenisAktif: jenisKey,
-      nomorUrut: seqNum,
+      ...(nomorAuto ?? {}),
       pjt: nextPjt,
       jenisPekerjaan: cfg.jenis,
       tipe: tipeCandidate,
@@ -528,7 +531,17 @@ export function DocEditorSuite({
 
   // Update helpers
   const updateST = (patch: Partial<SuratTugasData>) => {
-    onUpdateSuratTugas({ ...suratTugas, ...patch, updatedAt: new Date().toISOString() });
+    // Dokumen terhubung proyek: ganti tanggal surat -> bulan romawi & tahun nomor ikut berubah (urut tetap).
+    const ikutTanggal =
+      nomorOtomatis && patch.tgl !== undefined
+        ? nomorDokumenProyek(projects.find((x) => x.id === suratTugas.projectId)?.no || '', patch.tgl)
+        : null;
+    onUpdateSuratTugas({
+      ...suratTugas,
+      ...patch,
+      ...(ikutTanggal ? { nomorBulan: ikutTanggal.nomorBulan, nomorTahun: ikutTanggal.nomorTahun } : {}),
+      updatedAt: new Date().toISOString(),
+    });
   };
 
   const updateSJ = (patch: Partial<SuratJalanData>) => {
@@ -741,15 +754,20 @@ export function DocEditorSuite({
                     value={suratTugas.nomorUrut}
                     onChange={(e) => updateST({ nomorUrut: e.target.value })}
                     inputMode="numeric"
-                    className="w-16 h-9 rounded-lg border border-slate-200 px-2 text-center text-sm font-mono tabular-nums"
+                    readOnly={nomorOtomatis}
+                    className={`w-16 h-9 rounded-lg border border-slate-200 px-2 text-center text-sm font-mono tabular-nums ${nomorOtomatis ? 'bg-slate-50 text-slate-600' : ''}`}
                   />
                   <span className="text-xs text-slate-500 font-mono shrink-0">/SDP/ST/</span>
                   <select
                     value={suratTugas.nomorBulan}
                     onChange={(e) => updateST({ nomorBulan: e.target.value })}
-                    className="w-16 h-9 rounded-lg border border-slate-200 px-1.5 text-sm font-mono"
+                    disabled={nomorOtomatis}
+                    className="w-16 h-9 rounded-lg border border-slate-200 px-1.5 text-sm font-mono disabled:bg-slate-50 disabled:text-slate-600"
                   >
-                    {BULAN_NUMS.map((b) => (
+                    {(BULAN_ROMAWI_OPSI.includes(suratTugas.nomorBulan)
+                      ? BULAN_ROMAWI_OPSI
+                      : [suratTugas.nomorBulan, ...BULAN_ROMAWI_OPSI]
+                    ).map((b) => (
                       <option key={b} value={b}>
                         {b}
                       </option>
@@ -759,7 +777,8 @@ export function DocEditorSuite({
                   <select
                     value={suratTugas.nomorTahun}
                     onChange={(e) => updateST({ nomorTahun: e.target.value })}
-                    className="w-20 h-9 rounded-lg border border-slate-200 px-1.5 text-sm font-mono"
+                    disabled={nomorOtomatis}
+                    className="w-20 h-9 rounded-lg border border-slate-200 px-1.5 text-sm font-mono disabled:bg-slate-50 disabled:text-slate-600"
                   >
                     {TAHUN_NUMS.map((t) => (
                       <option key={t} value={t}>
@@ -768,6 +787,11 @@ export function DocEditorSuite({
                     ))}
                   </select>
                 </div>
+                {nomorOtomatis && (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Otomatis: urutan mengikuti nomor proyek, bulan (romawi) &amp; tahun mengikuti tanggal surat. Nomor yang sama dipakai untuk Surat Tugas, Surat Jalan Alat, dan JSA.
+                  </p>
+                )}
               </div>
 
               {/* Pemberi Tugas — TTD Surat Tugas hanya Direktur Utama */}
