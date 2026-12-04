@@ -1,4 +1,4 @@
-// Menambahkan izin kamera & lokasi ke AndroidManifest.xml (aman dijalankan berulang).
+// Menambahkan izin kamera, lokasi & sidik jari ke AndroidManifest.xml (aman dijalankan berulang).
 // Dipanggil otomatis oleh `npm run android:sync` dan oleh workflow GitHub Actions.
 import fs from 'node:fs';
 
@@ -12,6 +12,7 @@ const lines = [
   '<uses-permission android:name="android.permission.CAMERA" />',
   '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
   '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+  '<uses-permission android:name="android.permission.USE_BIOMETRIC" />',
   '<uses-feature android:name="android.hardware.camera" android:required="false" />',
 ];
 const missing = lines.filter((l) => !xml.includes(l.match(/android:name="([^"]+)"/)[1]));
