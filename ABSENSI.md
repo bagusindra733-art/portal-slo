@@ -22,8 +22,16 @@ Dari web tidak ada cara pasti mendeteksi lokasi palsu. Sistem hanya **menandai**
 
 Penanda tampil di Log harian (ikon peringatan), kolom "Dicek" di rekap, dan kolom "Catatan GPS" di CSV. Penanda **bukan bukti kecurangan** dan tidak memblokir absen. Deteksi mock-location yang sebenarnya butuh plugin native Android, belum dipasang.
 
+## Selfie absensi
+- Saat **Wajib selfie** aktif (Rekap Absensi > Pengaturan), tombol Absen Masuk/Pulang membuka kamera depan lebih dulu. Tidak ada pilihan galeri; foto diambil langsung dan dikompres (sisi maks 640 px, sekitar 200 KB).
+- Urutan: selfie -> baca GPS -> absen dicatat di server -> foto diunggah ke bucket privat `absensi-foto` dan dikaitkan ke absen (`absen_set_foto`).
+- Bila unggah foto gagal (mis. sinyal putus), absen **tetap tercatat** dan muncul tombol **Unggah ulang foto**. Foto yang belum terunggah tampil sebagai "tanpa foto" di Log harian.
+- Foto hanya bisa dilihat pemiliknya dan Admin (tombol Masuk/Pulang di kolom Foto pada Log harian). Hanya Admin yang bisa menghapus foto (Supabase Dashboard > Storage > absensi-foto).
+- Selfie **tidak membuktikan lokasi** dan tidak ada pengenalan wajah otomatis; Admin memeriksa manual. Karena foto dikaitkan setelah absen tercatat, absen tanpa foto tidak diblokir server; pantau penanda "tanpa foto".
+- Android: izin kamera sudah ditambahkan oleh `scripts/android-permissions.mjs`.
+
 ## Pemasangan
-1. Jalankan berurutan di SQL Editor Supabase: `supabase/migrations/0006_absensi.sql`, lalu `0007_absensi_izin_libur.sql` (keduanya aman diulang).
+1. Jalankan berurutan di SQL Editor Supabase: `supabase/migrations/0006_absensi.sql`, `0007_absensi_izin_libur.sql`, lalu `0008_absensi_selfie.sql` (semuanya aman diulang). **Jalankan 0008 sebelum memasang kode baru**, karena kode membaca kolom foto.
 2. Pastikan `VITE_AUTH_BACKEND=supabase` (absensi memakai identitas Supabase).
 3. Login sebagai Admin → menu kecil di bawah sidebar **Rekap Absensi** → Pengaturan absensi →
    berdiri di kantor, klik **Pakai lokasi saya**, atur radius dan hari kerja, **Simpan**. Sebelum lokasi kantor diisi, tombol absen nonaktif.
