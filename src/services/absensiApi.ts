@@ -134,23 +134,26 @@ export async function getAbsensiSaya(tanggal: string): Promise<AbsensiRow | null
   return data ? toRow(data as AbsensiDb) : null;
 }
 
-export async function absenMasuk(lat: number, lng: number, akurasi: number): Promise<AbsensiRow> {
+/** foto = path hasil unggahFotoAbsen. Bila selfie wajib, server menolak absen tanpa foto yang sah. */
+export async function absenMasuk(lat: number, lng: number, akurasi: number, foto: string | null = null): Promise<AbsensiRow> {
   if (!ABSENSI_TERSEDIA) throw new Error(TIDAK_TERSEDIA);
   const { data, error } = await getSupabase().rpc('absen_masuk', {
     p_lat: lat,
     p_lng: lng,
     p_akurasi: Math.round(akurasi),
+    p_foto: foto,
   });
   if (error) throw galat(error, 'Absen masuk gagal. Coba lagi.');
   return toRow(data as AbsensiDb);
 }
 
-export async function absenPulang(lat: number, lng: number, akurasi: number): Promise<AbsensiRow> {
+export async function absenPulang(lat: number, lng: number, akurasi: number, foto: string | null = null): Promise<AbsensiRow> {
   if (!ABSENSI_TERSEDIA) throw new Error(TIDAK_TERSEDIA);
   const { data, error } = await getSupabase().rpc('absen_pulang', {
     p_lat: lat,
     p_lng: lng,
     p_akurasi: Math.round(akurasi),
+    p_foto: foto,
   });
   if (error) throw galat(error, 'Absen pulang gagal. Coba lagi.');
   return toRow(data as AbsensiDb);
@@ -158,7 +161,7 @@ export async function absenPulang(lat: number, lng: number, akurasi: number): Pr
 
 const BUCKET_FOTO = 'absensi-foto';
 
-/** Unggah selfie ke bucket privat (folder = id akun). Mengembalikan path untuk dicatat lewat catatFotoAbsen. */
+/** Unggah selfie ke bucket privat (folder = id akun). Mengembalikan path untuk dikirim ke absenMasuk/absenPulang. */
 export async function unggahFotoAbsen(jenis: 'masuk' | 'pulang', tanggal: string, foto: Blob): Promise<string> {
   if (!ABSENSI_TERSEDIA) throw new Error(TIDAK_TERSEDIA);
   const sb = getSupabase();
@@ -168,14 +171,6 @@ export async function unggahFotoAbsen(jenis: 'masuk' | 'pulang', tanggal: string
   const { error } = await sb.storage.from(BUCKET_FOTO).upload(path, foto, { contentType: 'image/jpeg', upsert: false });
   if (error) throw new Error('Foto gagal diunggah. Periksa internet lalu coba lagi.');
   return path;
-}
-
-/** Kaitkan foto yang sudah terunggah ke absen hari ini. */
-export async function catatFotoAbsen(jenis: 'masuk' | 'pulang', path: string): Promise<AbsensiRow> {
-  if (!ABSENSI_TERSEDIA) throw new Error(TIDAK_TERSEDIA);
-  const { data, error } = await getSupabase().rpc('absen_set_foto', { p_jenis: jenis, p_path: path });
-  if (error) throw galat(error, 'Foto gagal dicatat. Coba lagi.');
-  return toRow(data as AbsensiDb);
 }
 
 /** URL sementara (5 menit) untuk menampilkan foto. Hanya pemilik foto dan Admin yang lolos RLS. */
