@@ -715,8 +715,23 @@ export default function App() {
       navFromPop.current = false;
       return;
     }
-    window.history.pushState(state, '');
+    // Bila laci menu masih membuka entri riwayatnya sendiri, ganti entri itu (jangan menumpuk entri baru).
+    if ((window.history.state as { drawer?: boolean } | null)?.drawer) window.history.replaceState(state, '');
+    else window.history.pushState(state, '');
   }, [session, activeTab, selectedProjectId, docView]);
+
+  // Laci menu HP punya entri riwayat sendiri: tombol Kembali menutup laci, bukan keluar dari aplikasi.
+  // (Harus dideklarasikan SETELAH efek navigasi di atas agar urutannya benar saat memilih menu.)
+  useEffect(() => {
+    if (!session) return;
+    const drawerInHistory = !!(window.history.state as { drawer?: boolean } | null)?.drawer;
+    if (mobileMenuOpen && !drawerInHistory) {
+      window.history.pushState({ tab: activeTab, proj: selectedProjectId, doc: docView, drawer: true }, '');
+    } else if (!mobileMenuOpen && drawerInHistory) {
+      window.history.back(); // ditutup lewat tombol X / area gelap: buang entri laci
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
