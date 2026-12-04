@@ -64,26 +64,30 @@ export function GreetingBanner({ nama, role, fotoUrl, onUbahFoto }: GreetingBann
       <span aria-hidden="true" className="greeting-pattern pointer-events-none absolute inset-y-0 right-0 w-3/5" />
 
       <div className="relative flex items-center gap-4 sm:gap-5 p-5 pl-6 sm:p-6 sm:pl-8">
-        <div className="relative shrink-0">
-          <Avatar
-            nama={namaTampil}
-            fotoUrl={fotoUrl}
-            className="w-16 h-16 sm:w-20 sm:h-20 border-[3px] border-white ring-2 ring-[#0F1E3D] shadow-md"
-            teksClassName="text-xl sm:text-2xl bg-[#0F1E3D]"
-          />
-          <span
-            title="Sedang aktif"
-            className="absolute bottom-0.5 right-0.5 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-emerald-500 border-2 border-white"
-          />
+        <div className="shrink-0 flex flex-col items-center gap-2">
+          <div className="relative">
+            <Avatar
+              nama={namaTampil}
+              fotoUrl={fotoUrl}
+              className="w-16 h-16 sm:w-20 sm:h-20 border-[3px] border-white ring-2 ring-[#0F1E3D] shadow-md"
+              teksClassName="text-xl sm:text-2xl bg-[#0F1E3D]"
+            />
+            <span
+              title="Sedang aktif"
+              className="absolute bottom-0.5 right-0.5 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-emerald-500 border-2 border-white"
+            />
+          </div>
+          {/* Tombol ubah foto di bawah foto (bukan di atasnya) agar foto tidak tertutup, terutama di HP. */}
           {onUbahFoto && (
             <button
               type="button"
               onClick={onUbahFoto}
               title="Ubah foto profil"
               aria-label="Ubah foto profil"
-              className="absolute -top-0.5 -right-0.5 w-7 h-7 rounded-full bg-[#0F1E3D] text-yellow-300 border-2 border-white shadow flex items-center justify-center hover:bg-[#172F63] cursor-pointer"
+              className="sentuh-kecil inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 h-7 text-[11px] font-semibold text-[#0F1E3D] shadow-xs hover:bg-slate-50 cursor-pointer"
             >
-              <Camera className="w-3.5 h-3.5" />
+              <Camera className="w-3 h-3" aria-hidden="true" />
+              Ubah
             </button>
           )}
         </div>
