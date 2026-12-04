@@ -1,0 +1,69 @@
+import { Menu } from 'lucide-react';
+import { isNavItemActive, type ActiveTab, type NavItem } from '../navConfig';
+
+// Bilah tab bawah (HP): empat menu utama + tombol Menu yang membuka laci. Menu lain tetap ada di laci.
+  const NAMA_PENDEK: Record<string, string> = { 'Daftar Pekerjaan': 'Pekerjaan', 'Layanan SLO': 'Layanan' };
+
+export function MobileBottomNav({
+  navItems,
+  activeTab,
+  mobileMenuOpen,
+  onNavigate,
+  onOpenMenu,
+}: {
+  navItems: NavItem[];
+  activeTab: ActiveTab;
+  mobileMenuOpen: boolean;
+  onNavigate: (tab: string) => void;
+  onOpenMenu: () => void;
+}) {
+  const isNavActive = (item: { id: ActiveTab; label: string }) => isNavItemActive(item, activeTab);
+  const bottomNavItems = navItems.slice(0, 4);
+  const bottomNavMoreActive = !bottomNavItems.some(isNavActive);
+  return (
+    <nav
+      aria-label="Menu utama"
+      className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 flex bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)]"
+    >
+      {bottomNavItems.map((item) => {
+        const Icon = item.icon;
+        const on = isNavActive(item);
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onNavigate(item.id)}
+            aria-current={on ? 'page' : undefined}
+            className={`sentuh-kecil relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 min-h-14 px-1 pt-2 pb-1.5 text-xs font-semibold transition-colors ${
+              on ? 'text-[#1E3A8A]' : 'text-slate-500 active:text-slate-800'
+            }`}
+          >
+            {on && <span className="absolute top-0 inset-x-4 h-1 rounded-b-full bg-yellow-400" />}
+            <span className="relative">
+              <Icon className="w-5 h-5" />
+              {typeof item.badge === 'number' && item.badge > 0 && item.id === 'peringatan' && (
+                <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] leading-4 font-bold text-center">
+                  {item.badge}
+                </span>
+              )}
+            </span>
+            <span className="max-w-full truncate leading-none">{NAMA_PENDEK[item.label] ?? item.label}</span>
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        onClick={() => onOpenMenu()}
+        aria-controls="menu-utama"
+        aria-expanded={mobileMenuOpen}
+        className={`sentuh-kecil relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 min-h-14 px-1 pt-2 pb-1.5 text-xs font-semibold transition-colors ${
+          bottomNavMoreActive ? 'text-[#1E3A8A]' : 'text-slate-500 active:text-slate-800'
+        }`}
+      >
+        {bottomNavMoreActive && <span className="absolute top-0 inset-x-4 h-1 rounded-b-full bg-yellow-400" />}
+        <Menu className="w-5 h-5" />
+        <span className="leading-none">Menu</span>
+      </button>
+    </nav>
+  );
+}
