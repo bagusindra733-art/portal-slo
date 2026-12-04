@@ -85,6 +85,9 @@ Deno.serve(async (req) => {
       const a = body.account ?? {};
       const isNew = !!body.isNew;
       const username = String(a.username ?? '').trim().toLowerCase();
+      // Username lama (hanya saat ubah akun). Bila berbeda dari username baru = ganti username.
+      const original = isNew ? username : String(a.originalUsername ?? a.username ?? '').trim().toLowerCase();
+      const renaming = !isNew && original !== username;
       const nama = String(a.nama ?? '').trim();
       const role = String(a.role ?? '').trim().toLowerCase();
       const aktif = a.aktif !== false;
@@ -92,7 +95,9 @@ Deno.serve(async (req) => {
         return reply({ ok: false, error: 'Username 3-30 karakter: huruf kecil, angka, titik, minus, atau garis bawah.' });
       if (!nama) return reply({ ok: false, error: 'Nama wajib diisi.' });
       if (!ROLES.includes(role)) return reply({ ok: false, error: 'Peran tidak valid.' });
-      if (username === me.username && (!aktif || role !== 'teknis'))
+      if (renaming && original === me.username)
+        return reply({ ok: false, error: 'Username akun Anda sendiri tidak bisa diganti. Minta Admin Teknis lain melakukannya.' });
+      if (original === me.username && (!aktif || role !== 'teknis'))
         return reply({ ok: false, error: 'Anda tidak bisa menonaktifkan atau mengubah peran akun Anda sendiri.' });
 
       const fields = {
@@ -104,7 +109,7 @@ Deno.serve(async (req) => {
         pjt_name: role === 'pjt' ? String(a.pjtName || nama).trim() : '',
         aktif,
       };
-      const { data: found } = await admin.from('profiles').select('id, role, aktif').eq('username', username).maybeSingle();
+      const { data: found } = await admin.from('profiles').select('id, role, aktif').eq('username', original).maybeSingle();
 
       if (isNew) {
         if (found) return reply({ ok: false, error: `Username "${username}" sudah dipakai.` });
@@ -133,9 +138,31 @@ Deno.serve(async (req) => {
           .select('id', { count: 'exact', head: true })
           .eq('role', 'teknis')
           .eq('aktif', true)
-          .neq('username', username);
+          .neq('username', original);
         if (!count) return reply({ ok: false, error: 'Harus tersisa minimal satu Admin Teknis aktif.' });
       }
+
+      // ---------- Ganti username: ID akun (UUID) tetap, jadi seluruh riwayat data ikut utuh ----------
+      if (renaming) {
+        const { data: taken } = await admin.from('profiles').select('id').eq('username', username).maybeSingle();
+        if (taken) return reply({ ok: false, error: `Username \"${username}\" sudah dipakai.` });
+        // 1) email login di Auth dulu (bila gagal, profil belum berubah)
+        const { error: ee } = await admin.auth.admin.updateUserById(found.id, {
+          email: `${username}@${AUTH_DOMAIN}`,
+          email_confirm: true,
+        });
+        if (ee) return reply({ ok: false, error: 'Gagal mengganti username login.' });
+        // 2) profil; bila gagal, kembalikan email login
+        const { error: pe } = await admin.from('profiles').update({ username, ...fields }).eq('id', found.id);
+        if (pe) {
+          await admin.auth.admin.updateUserById(found.id, { email: `${original}@${AUTH_DOMAIN}`, email_confirm: true });
+          return reply({ ok: false, error: 'Gagal menyimpan akun.' });
+        }
+        await admin.from('legacy_credentials').update({ username }).eq('username', original);
+        await admin.auth.admin.updateUserById(found.id, { ban_duration: aktif ? 'none' : '876000h' });
+        return reply({ ok: true });
+      }
+
       const { error: upErr } = await admin.from('profiles').update(fields).eq('id', found.id);
       if (upErr) return reply({ ok: false, error: 'Gagal menyimpan akun.' });
       // Akun nonaktif juga diblokir di Auth (tidak bisa login / memperbarui token)
