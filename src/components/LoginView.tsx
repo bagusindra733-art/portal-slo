@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { Inspector, UserSession } from '../types/portal';
 import { verifyLogin } from '../services/accountApi';
-import { LOGO } from '../constants/logos';
 
 interface LoginViewProps {
   inspectors: Inspector[];
@@ -128,13 +127,6 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
       {/* Form */}
       <main className="flex min-h-0 flex-col px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-12 lg:min-h-dvh lg:px-14">
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-6">
-          <img
-            src={LOGO.kiri}
-            alt="PT. Sabda Duta Paramitha"
-            className="mb-6 h-10 w-auto"
-            width={165}
-            height={44}
-          />
           <p className="mb-1 text-sm font-medium text-slate-600 lg:hidden">Selamat {salam}, Tim Inspeksi!</p>
           <h1 className="font-login text-4xl font-extrabold leading-[1.05] tracking-[-0.025em] text-slate-900">
             Masuk ke <span className="text-amber-600">Portal SLO</span>
