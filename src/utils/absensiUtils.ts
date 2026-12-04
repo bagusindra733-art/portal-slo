@@ -19,6 +19,8 @@ export interface AbsensiPengaturan {
   zona: string;
   /** Hari kerja, ISO: 1 = Senin ... 7 = Minggu. */
   hariKerja: number[];
+  /** true = absen masuk/pulang wajib disertai selfie. */
+  selfieWajib: boolean;
 }
 
 export interface AbsensiRow {
@@ -33,6 +35,9 @@ export interface AbsensiRow {
   pulangCepatMenit: number;
   /** Catatan otomatis bila pola GPS tidak wajar (kosong = normal). Bukan bukti kecurangan. */
   curiga: string;
+  /** Path foto selfie di Storage (kosong = belum ada foto). */
+  fotoMasuk: string;
+  fotoPulang: string;
 }
 
 export interface PegawaiAbsensi {
@@ -74,6 +79,7 @@ export const PENGATURAN_AWAL: AbsensiPengaturan = {
   jamPulang: JAM_PULANG_DEFAULT,
   zona: ZONA_DEFAULT,
   hariKerja: HARI_KERJA_DEFAULT,
+  selfieWajib: false, // nilai sebenarnya dibaca dari server (kolom selfie_wajib, migrasi 0008)
 };
 
 /** Jarak dua titik (meter) dengan rumus haversine. */
