@@ -56,6 +56,30 @@ Deno.serve(async (req) => {
       return reply({ ok: true, password: pw });
     }
 
+    // ---------- Hapus akun permanen ----------
+    if (action === 'delete') {
+      const username = String(body.username ?? '').trim().toLowerCase();
+      if (!username) return reply({ ok: false, error: 'Username kosong.' });
+      if (username === me.username) return reply({ ok: false, error: 'Anda tidak bisa menghapus akun Anda sendiri.' });
+      const { data: p } = await admin.from('profiles').select('id, role, aktif').eq('username', username).maybeSingle();
+      if (!p) return reply({ ok: false, error: 'Akun tidak ditemukan.' });
+      if (p.role === 'teknis' && p.aktif) {
+        const { count } = await admin
+          .from('profiles')
+          .select('id', { count: 'exact', head: true })
+          .eq('role', 'teknis')
+          .eq('aktif', true)
+          .neq('username', username);
+        if (!count) return reply({ ok: false, error: 'Harus tersisa minimal satu Admin Teknis aktif.' });
+      }
+      // Hapus login di Auth; baris profiles ikut terhapus (on delete cascade).
+      const { error: de } = await admin.auth.admin.deleteUser(p.id);
+      if (de) return reply({ ok: false, error: 'Gagal menghapus akun.' });
+      await admin.from('profiles').delete().eq('id', p.id); // jaga-jaga bila cascade tidak aktif
+      await admin.from('legacy_credentials').delete().eq('username', username);
+      return reply({ ok: true });
+    }
+
     // ---------- Tambah / ubah akun ----------
     if (action === 'save') {
       const a = body.account ?? {};
