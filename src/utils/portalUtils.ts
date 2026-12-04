@@ -36,6 +36,7 @@ import {
 } from '../types/portal';
 import { contohPelanggan, contohPenawaran, contohSalesOrder } from '../data/contohPenjualan';
 import { ambilKlasifikasi } from '../data/katalogInstalasi';
+import { isNativeApp, saveBlobNative } from './nativeFile';
 
 export function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -414,6 +415,42 @@ export function formatJsaNomor(st: SuratTugasData): string {
   return `${st.nomorUrut || '001'}/SDP/JSA/${st.nomorBulan}/${st.nomorTahun}`;
 }
 
+const BULAN_ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+export const BULAN_ROMAWI_OPSI: readonly string[] = BULAN_ROMAWI;
+
+/** Bulan romawi (I..XII) dari tanggal ISO; tanggal kosong/tidak valid memakai hari ini. */
+export function bulanRomawiDariIso(tanggalIso: string): string {
+  const d = new Date(`${(tanggalIso || '').slice(0, 10)}T00:00:00`);
+  const bulan = Number.isNaN(d.getTime()) ? new Date().getMonth() : d.getMonth();
+  return BULAN_ROMAWI[bulan];
+}
+
+/** Tahun (4 digit, teks) dari tanggal ISO; tanggal kosong/tidak valid memakai hari ini. */
+export function tahunDariIso(tanggalIso: string): string {
+  const d = new Date(`${(tanggalIso || '').slice(0, 10)}T00:00:00`);
+  return String(Number.isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear());
+}
+
+/** Nomor urut 3 digit dari nomor proyek "RFQ-yymm-NNN" (mis. "RFQ-2611-007" -> "007"); '' bila format tidak dikenal. */
+export function nomorUrutDariProyek(noProyek: string): string {
+  const m = /-(\d{1,6})$/.exec((noProyek || '').trim());
+  return m ? m[1].padStart(3, '0') : '';
+}
+
+/**
+ * Nomor otomatis Surat Tugas / Surat Jalan / JSA untuk satu proyek:
+ * urut = akhiran nomor proyek (atomik dari server), bulan romawi & tahun mengikuti tanggal surat.
+ * Mengembalikan null bila nomor proyek tidak dikenal (nomor lama dibiarkan).
+ */
+export function nomorDokumenProyek(
+  noProyek: string,
+  tanggalIso: string,
+): Pick<SuratTugasData, 'nomorUrut' | 'nomorBulan' | 'nomorTahun'> | null {
+  const urut = nomorUrutDariProyek(noProyek);
+  if (!urut) return null;
+  return { nomorUrut: urut, nomorBulan: bulanRomawiDariIso(tanggalIso), nomorTahun: tahunDariIso(tanggalIso) };
+}
+
 export function seedDatabase(): AppDatabaseState {
   const makeProject = (partial: Partial<Project> & Pick<Project, 'id' | 'no' | 'perusahaan' | 'kota' | 'jenis' | 'sub' | 'kap' | 'status'>): Project => ({
     files: ['NIB', 'NIDI', 'SLD'].map((k) => ({ k, name: `${k.toLowerCase()}-contoh.pdf`, size: 480000 })),
@@ -438,7 +475,7 @@ export function seedDatabase(): AppDatabaseState {
 
   return {
     role: 'teknis',
-    seq: 4,
+    seq: 3,
     seq2: 1,
     insp: [
       { id: 'i1', nama: 'Bagus Indra Surya Binardo', noReg: 'TTK-0001-SDP', serkom: addDays(420), k3: addDays(300) },
@@ -459,99 +496,82 @@ export function seedDatabase(): AppDatabaseState {
       { id: 't8', nama: 'Hi-Pot Tester', sn: 'HP-2026-08', cal: addDays(120) },
       { id: 't9', nama: 'Vibration Meter (Getaran)', sn: 'VM-2026-09', cal: addDays(75) },
     ],
+    // Data contoh: 3 proyek bernomor 001-003, sejalan dengan penawaran 1-3 dan PO 001-003.
     proj: [
       makeProject({
         id: 'p1',
         no: 'RFQ-2611-001',
-        perusahaan: 'PT. Indonesia Guang Ching Nickel And Stainless Steel',
-        kota: 'Kab. Morowali',
-        jenis: 'Pembangkit',
-        sub: 'PLTU',
-        kap: '2 x 150 MW',
-        status: 'paid',
-        penawaran: { no: '131.A/SDP/PNW/IX/2026', jasa: 1789093500, mob: 161500250, ppn: 11, at: nowIso },
-        po: { k: 'PO/SPK', name: '058/SPK/SDP/X/2026', size: 642000 },
-        salesReadiness: 'ready_wait_dp',
-        salesMessage: 'PO telah terbit (058/SPK/SDP/X/2026), pekerjaan siap dikerjakan menunggu DP 50%.',
-        workflowStage: 'sent_to_admin',
-        log: [
-          [nowIso, 'Sales menerbitkan penawaran & PO — status: Siap Dikerjakan (Menunggu DP)'],
-        ],
-      }),
-      makeProject({
-        id: 'p2',
-        no: 'RFQ-2611-002',
-        perusahaan: 'PT Contoh Smelter Nusantara',
-        kota: 'Gresik',
+        perusahaan: 'PT. Surya Mandiri Logam',
+        kota: 'Kab. Gresik',
         jenis: 'Pembangkit',
         sub: 'PLTD',
-        kap: '25 MW',
-        status: 'rfq',
-        workflowStage: 'draft',
-        log: [[nowIso, 'RFQ diajukan oleh klien']],
-      }),
-      makeProject({
-        id: 'p3',
-        no: 'RFQ-2611-003',
-        perusahaan: 'PT Contoh Tambang Energi',
-        kota: 'Kutai Timur',
-        jenis: 'TT',
-        sub: 'Transmisi TT/GI',
-        kap: '150 kV',
+        kap: '2 x 1000 kVA',
         status: 'scheduled',
-        penawaran: { no: 'PNW-2611-003', jasa: 45000000, mob: 12500000, ppn: 11, at: nowIso },
+        penawaran: { no: '1/SDP/PNW/VII/2026', jasa: 43000000, mob: 1500000, ppn: 11, at: nowIso },
+        po: { k: 'PO/SPK', name: '001/WO/SDP/VII/2026', size: 420000 },
         team: { ins: ['i1', 'i2'], tools: ['t1', 't2', 't6'], lead: 'i1' },
         docs: { issued: true, ack: false },
         pjtName: 'Kusno Hadi Bitoyo',
+        joSoId: 'so-contoh-1',
         salesReadiness: 'ready_no_dp',
         workflowStage: 'published_work',
         publishedToWorkMenu: true,
         log: [[nowIso, 'Paket dokumen TTE terbit & diteruskan ke Admin untuk Daftar Pekerjaan']],
       }),
       makeProject({
-        id: 'p4',
-        no: 'RFQ-2611-004',
-        perusahaan: 'PT Industri Baja Makmur',
-        kota: 'Sidoarjo',
+        id: 'p2',
+        no: 'RFQ-2611-002',
+        perusahaan: 'PT. Tirta Energi Nusantara',
+        kota: 'Kota Surabaya',
         jenis: 'TM',
         sub: 'Distribusi TM',
-        kap: '2500 kVA',
-        status: 'slo',
-        penawaran: { no: '142/SDP/PNW/X/2026', jasa: 15000000, mob: 1500000, ppn: 11, at: nowIso },
-        team: { ins: ['i1'], tools: ['t1', 't2'], lead: 'i1' },
-        docs: { issued: true, ack: true },
-        pjtName: 'Kusno Hadi Bitoyo',
-        pjt: { at: isoToday() },
-        slo: { no: 'SLO/2026/0001', date: isoToday(), file: 'SLO-Industri-Baja.pdf', size: 842000 },
-        po: { k: 'PO/SPK', name: '064/SPK/SDP/X/2026', size: 420000 },
-        salesReadiness: 'ready_no_dp',
-        workflowStage: 'published_work',
-        publishedToWorkMenu: true,
-        log: [[nowIso, 'SLO resmi diterbitkan']],
+        kap: '1600 kVA',
+        status: 'paid',
+        penawaran: { no: '2/SDP/PNW/VII/2026', jasa: 21500000, mob: 0, ppn: 11, at: nowIso },
+        po: { k: 'PO/SPK', name: '002/WO/SDP/VII/2026', size: 420000 },
+        joSoId: 'so-contoh-2',
+        salesReadiness: 'ready_wait_dp',
+        salesMessage: 'PO telah terbit (002/WO/SDP/VII/2026), pekerjaan siap dikerjakan menunggu DP 50%.',
+        workflowStage: 'sent_to_admin',
+        log: [[nowIso, 'Sales menerbitkan penawaran & PO — status: Siap Dikerjakan (Menunggu DP)']],
+      }),
+      makeProject({
+        id: 'p3',
+        no: 'RFQ-2611-003',
+        perusahaan: 'CV. Mitra Karya Elektrik',
+        kota: 'Kab. Sidoarjo',
+        jenis: 'TM',
+        sub: 'Distribusi TM',
+        kap: '20 kV',
+        status: 'rfq',
+        penawaran: { no: '3/SDP/PNW/VIII/2026', jasa: 33600000, mob: 1200000, ppn: 11, at: nowIso },
+        po: { k: 'PO/SPK', name: '003/WO/SDP/VIII/2026', size: 420000 },
+        joSoId: 'so-contoh-3',
+        workflowStage: 'draft',
+        log: [[nowIso, 'RFQ diajukan oleh klien']],
       }),
     ],
+    // ST / Surat Jalan / JSA contoh untuk proyek 001: nomor otomatis 001 (urut proyek), bulan & tahun dari tanggal surat.
     suratTugas: {
       id: 'st-1',
       projectId: 'p1',
       jenisAktif: 'pembangkit',
-      nomorUrut: '078',
-      nomorBulan: '10',
-      nomorTahun: '2026',
+      ...nomorDokumenProyek('RFQ-2611-001', '2026-07-17')!,
       penandatanganIdx: 0,
       pjt: DOC_CONFIG.pjt[0],
-      tenagaTeknik: ['Bagus Indra Surya Binardo'],
+      tenagaTeknik: ['Bagus Indra Surya Binardo', 'Frizal Aditya Junitio R'],
       jenisPekerjaan: JENIS_ST.pembangkit.jenis,
-      tipe: 'PLTU',
+      tipe: 'PLTD',
       tipeManual: '',
       unit: '2',
-      kap: '150',
-      satuan: 'MW',
-      pemilik: 'PT. Indonesia Guang Ching Nickel And Stainless Steel',
-      lokasi: 'Kawasan PT. IMIP – Jl. Trans Sulawesi, Kel. Fatufia, Kec. Bahodopi, Kab. Morowali, Prov. Sulawesi Tengah',
-      mulai: '2026-10-06',
-      selesai: '2026-10-10',
+      kap: '1000',
+      satuan: 'kVA',
+      pemilik: 'PT. Surya Mandiri Logam',
+      lokasi: 'Jl. Raya Gresik KM 12, Kec. Kebomas, Kab. Gresik, Prov. Jawa Timur',
+      mulai: '2026-07-20',
+      selesai: '2026-07-24',
       kota: 'Surabaya',
-      tgl: '2026-10-05',
+      tgl: '2026-07-17',
       updatedAt: nowIso,
     },
     suratJalan: {
@@ -560,10 +580,9 @@ export function seedDatabase(): AppDatabaseState {
       items: [
         { id: 'sj-i1', nama: ALAT_PILIHAN[0], manualNama: '', jml: '1', unit: 'Unit', seri: '', ket: '-' },
         { id: 'sj-i2', nama: 'Insulation Tester 5 kV(Tahanan Isolasi)', manualNama: '', jml: '1', unit: 'Set', seri: 'IT-5010-01', ket: 'Didalam tas Koper' },
-        { id: 'sj-i3', nama: 'Helm Safety + Ear Plug', manualNama: '', jml: '2', unit: 'Unit', seri: '', ket: 'Didalam tas Koper' },
-        { id: 'sj-i4', nama: 'Multi Environment Meter (Kebisingan)', manualNama: '', jml: '1', unit: 'Unit', seri: 'MEM-2026-05', ket: 'Didalam tas Koper' },
-        { id: 'sj-i5', nama: 'Earth Tester (Pembumian)', manualNama: '', jml: '1', unit: 'Unit', seri: 'ET-2026-02', ket: 'Didalam tas Koper' },
-        { id: 'sj-i6', nama: 'Earth Clamp Tester (Pembumian)', manualNama: '', jml: '1', unit: 'Unit', seri: 'EC-2026-03', ket: 'Didalam tas Koper' },
+        { id: 'sj-i3', nama: 'Earth Tester (Pembumian)', manualNama: '', jml: '1', unit: 'Unit', seri: 'ET-2026-02', ket: 'Didalam tas Koper' },
+        { id: 'sj-i4', nama: 'Power Quality Analyzer', manualNama: '', jml: '1', unit: 'Unit', seri: 'PQA-2026-06', ket: 'Didalam tas Koper' },
+        { id: 'sj-i5', nama: 'Helm Safety + Ear Plug', manualNama: '', jml: '2', unit: 'Unit', seri: '', ket: 'Didalam tas Koper' },
       ],
       kendTampil: true,
       kendaraan: 'Xpander',
@@ -583,7 +602,10 @@ export function seedDatabase(): AppDatabaseState {
       apdChecks: JSA_APD.map(([, c]) => c),
       updatedAt: nowIso,
     },
-    joSoRecords: contohSalesOrder(contohPel, contohPnw),
+    joSoRecords: contohSalesOrder(contohPel, contohPnw).map((r) => ({
+      ...r,
+      projectId: `p${r.id.replace('so-contoh-', '')}`,
+    })),
     docArchives: [],
     companyDocs: [],
     pelanggan: contohPel,
@@ -631,6 +653,10 @@ export function prepFile(f: File): Promise<{ name: string; size: number; thumb?:
 
 export function downloadTextFile(filename: string, content: string, mime = 'text/html;charset=utf-8'): void {
   const blob = new Blob([content], { type: mime });
+  if (isNativeApp()) {
+    void saveBlobNative(blob, filename);
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

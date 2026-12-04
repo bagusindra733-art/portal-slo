@@ -23,19 +23,35 @@ export function nextIdPelanggan(records: Pelanggan[]): string {
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
-/** Usulan nomor penawaran: "{urut}/SDP/PNW/{bulan romawi}/{tahun}" (urut mengikuti nomor terbesar di tahun itu). */
-export function suggestNoPenawaran(records: Pick<SuratPenawaran, 'noPenawaran' | 'tanggal'>[], tanggalIso: string): string {
+/** Tahun & bulan (0-11) dari tanggal ISO; tanggal kosong/tidak valid memakai hari ini. */
+export function tahunBulanDari(tanggalIso: string): { year: number; month: number } {
   const d = new Date(`${(tanggalIso || '').slice(0, 10)}T00:00:00`);
   const valid = !Number.isNaN(d.getTime());
-  const year = valid ? d.getFullYear() : new Date().getFullYear();
-  const month = valid ? d.getMonth() : new Date().getMonth();
+  return { year: valid ? d.getFullYear() : new Date().getFullYear(), month: valid ? d.getMonth() : new Date().getMonth() };
+}
+
+/** Susun nomor penawaran dari nomor urut: "{urut}/SDP/PNW/{bulan romawi}/{tahun}". */
+export function formatNoPenawaran(urut: number, tanggalIso: string): string {
+  const { year, month } = tahunBulanDari(tanggalIso);
+  return `${urut}/SDP/PNW/${ROMAN[month]}/${year}`;
+}
+
+/** Susun nomor PO dari nomor urut: "{urut 3 digit}/WO/SDP/{bulan romawi}/{tahun}". */
+export function formatNoPO(urut: number, tanggalIso: string): string {
+  const { year, month } = tahunBulanDari(tanggalIso);
+  return `${String(urut).padStart(3, '0')}/WO/SDP/${ROMAN[month]}/${year}`;
+}
+
+/** Usulan nomor penawaran: "{urut}/SDP/PNW/{bulan romawi}/{tahun}" (urut mengikuti nomor terbesar di tahun itu). */
+export function suggestNoPenawaran(records: Pick<SuratPenawaran, 'noPenawaran' | 'tanggal'>[], tanggalIso: string): string {
+  const { year } = tahunBulanDari(tanggalIso);
   let max = 0;
   for (const r of records) {
     if (!r.tanggal || new Date(`${r.tanggal.slice(0, 10)}T00:00:00`).getFullYear() !== year) continue;
     const m = /^(\d+)/.exec((r.noPenawaran || '').trim());
     if (m) max = Math.max(max, parseInt(m[1], 10));
   }
-  return `${max + 1}/SDP/PNW/${ROMAN[month]}/${year}`;
+  return formatNoPenawaran(max + 1, tanggalIso);
 }
 
 export function newId(prefix: string): string {
@@ -152,10 +168,7 @@ export function penawaranSiapPO(penawaran: SuratPenawaran[], salesOrders: Pick<J
 
 /** Usulan nomor PO: "{urut 3 digit}/WO/SDP/{bulan romawi}/{tahun}", mis. 041/WO/SDP/VII/2026 (urut mengikuti nomor terbesar di tahun itu). */
 export function suggestNoPO(records: Pick<JoSoRecord, 'poNo' | 'poDate'>[], tanggalIso: string): string {
-  const d = new Date(`${(tanggalIso || '').slice(0, 10)}T00:00:00`);
-  const valid = !Number.isNaN(d.getTime());
-  const year = valid ? d.getFullYear() : new Date().getFullYear();
-  const month = valid ? d.getMonth() : new Date().getMonth();
+  const { year } = tahunBulanDari(tanggalIso);
   let max = 0;
   for (const r of records) {
     const m = /^(\d+)\/WO\/SDP\/[IVX]+\/(\d{4})/i.exec((r.poNo || '').trim());
@@ -163,7 +176,7 @@ export function suggestNoPO(records: Pick<JoSoRecord, 'poNo' | 'poDate'>[], tang
     if (!m || tahunNo !== year) continue;
     max = Math.max(max, parseInt(m[1], 10));
   }
-  return `${String(max + 1).padStart(3, '0')}/WO/SDP/${ROMAN[month]}/${year}`;
+  return formatNoPO(max + 1, tanggalIso);
 }
 
 function tambahBulanIso(iso: string, bulan: number): string {

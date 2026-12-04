@@ -72,12 +72,6 @@ function createFakeBrowser() {
     canGoBack() {
       return idx > 0;
     },
-    currentIndex() {
-      return idx;
-    },
-    stackSize() {
-      return stack.length;
-    },
   };
 
   const fakeDocument = {
@@ -134,7 +128,7 @@ describe('navHistory', () => {
   });
 });
 
-describe('BackNavigationManager (Android back & 2x exit guard)', () => {
+describe('BackNavigationManager (Browser + Capacitor Android)', () => {
   let cleanup: (() => void) | null = null;
   let browser: ReturnType<typeof createFakeBrowser>;
 
@@ -167,39 +161,82 @@ describe('BackNavigationManager (Android back & 2x exit guard)', () => {
       },
     });
 
-    // User taps Daftar Pekerjaan
     browser.fakeWindow.dispatchTap();
     current = { tab: 'proyek', proj: null, doc: null };
     backNav.syncRoute(current, 'push');
 
-    // User taps Penawaran
     browser.fakeWindow.dispatchTap();
     current = { tab: 'data-penawaran', proj: null, doc: null };
     backNav.syncRoute(current, 'push');
 
-    // Back 1: Penawaran -> Daftar Pekerjaan
     expect(browser.fakeWindow.pressHardwareBack()).toBe('handled');
     expect(current.tab).toBe('proyek');
     expect(exitPrompts).toHaveLength(0);
 
-    // Back 2: Daftar Pekerjaan -> Overview
     expect(browser.fakeWindow.pressHardwareBack()).toBe('handled');
     expect(current.tab).toBe('overview');
     expect(exitPrompts).toHaveLength(0);
 
-    // Back 3: at root (Overview) -> triggers exit warning instead of exiting
     expect(browser.fakeWindow.pressHardwareBack()).toBe('handled');
     expect(exitPrompts).toHaveLength(1);
     expect(current.tab).toBe('overview');
     expect(browser.fakeWindow.canGoBack()).toBe(false);
 
-    // Back 4 within window -> exits cleanly
     expect(browser.fakeWindow.pressHardwareBack()).toBe('exited');
+  });
+
+  it('handles native Capacitor Android backButton (Daftar Pekerjaan -> Penawaran -> 2x exit)', () => {
+    let current: NavState = { tab: 'overview', proj: null, doc: null };
+    let prompts = 0;
+    let exited = false;
+    const exitApp = () => {
+      exited = true;
+    };
+
+    cleanup = backNav.init({
+      initialRoute: current,
+      onExitPrompt: () => {
+        prompts += 1;
+      },
+      onRoutePop: (target) => {
+        if (navKey(target) === navKey(current)) return false;
+        current = target;
+        return true;
+      },
+    });
+
+    browser.fakeWindow.dispatchTap();
+    current = { tab: 'proyek', proj: null, doc: null };
+    backNav.syncRoute(current, 'push');
+
+    browser.fakeWindow.dispatchTap();
+    current = { tab: 'data-penawaran', proj: null, doc: null };
+    backNav.syncRoute(current, 'push');
+
+    // Back 1: Penawaran -> Daftar Pekerjaan
+    backNav.handleCapacitorBack(exitApp);
+    expect(current.tab).toBe('proyek');
+    expect(exited).toBe(false);
+
+    // Back 2: Daftar Pekerjaan -> Overview
+    backNav.handleCapacitorBack(exitApp);
+    expect(current.tab).toBe('overview');
+    expect(exited).toBe(false);
+
+    // Back 3: Root -> shows prompt, does NOT exit yet
+    backNav.handleCapacitorBack(exitApp);
+    expect(prompts).toBe(1);
+    expect(exited).toBe(false);
+
+    // Back 4 within 2.5s -> calls Capacitor exitApp()
+    backNav.handleCapacitorBack(exitApp);
+    expect(exited).toBe(true);
   });
 
   it('re-arms exit guard after timeout if user did not press back a second time', () => {
     const current: NavState = { tab: 'overview', proj: null, doc: null };
     let prompts = 0;
+    let exited = false;
 
     cleanup = backNav.init({
       initialRoute: current,
@@ -210,15 +247,18 @@ describe('BackNavigationManager (Android back & 2x exit guard)', () => {
     });
 
     browser.fakeWindow.dispatchTap();
-    expect(browser.fakeWindow.pressHardwareBack()).toBe('handled');
+    backNav.handleCapacitorBack(() => {
+      exited = true;
+    });
     expect(prompts).toBe(1);
-    expect(browser.fakeWindow.canGoBack()).toBe(false);
+    expect(exited).toBe(false);
 
     vi.advanceTimersByTime(EXIT_CONFIRM_WINDOW_MS + 150);
-    expect(browser.fakeWindow.canGoBack()).toBe(true);
-
-    expect(browser.fakeWindow.pressHardwareBack()).toBe('handled');
+    backNav.handleCapacitorBack(() => {
+      exited = true;
+    });
     expect(prompts).toBe(2);
+    expect(exited).toBe(false);
   });
 
   it('closes open overlay on back, and skips stale overlay entries closed via UI', () => {
@@ -242,7 +282,6 @@ describe('BackNavigationManager (Android back & 2x exit guard)', () => {
     current = { tab: 'data-penawaran', proj: null, doc: null };
     backNav.syncRoute(current, 'push');
 
-    // Open modal -> press Back -> closes modal without leaving data-penawaran
     modalOpen = true;
     const ov1 = backNav.registerOverlay(() => {
       modalOpen = false;
@@ -252,7 +291,6 @@ describe('BackNavigationManager (Android back & 2x exit guard)', () => {
     expect(current.tab).toBe('data-penawaran');
     backNav.unregisterOverlay(ov1);
 
-    // Open modal again, close via UI button, then press Back -> skips stale entry straight to proyek
     modalOpen = true;
     const ov2 = backNav.registerOverlay(() => {
       modalOpen = false;
@@ -285,11 +323,9 @@ describe('BackNavigationManager (Android back & 2x exit guard)', () => {
     current = { tab: 'proyek', proj: null, doc: null };
     backNav.syncRoute(current, 'push');
 
-    // Logout
     current = null;
     backNav.syncRoute(null, 'replace');
 
-    // Back 1 after logout skips straight to guard and prompts exit (never restores proyek)
     expect(browser.fakeWindow.pressHardwareBack()).toBe('handled');
     expect(current).toBeNull();
     expect(prompts).toBe(1);

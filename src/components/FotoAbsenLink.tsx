@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image as ImageIcon, Loader2, X } from 'lucide-react';
 import { urlFotoAbsen } from '../services/absensiApi';
+import { useBackOverlay } from '../utils/backNavigation';
 
 interface Props {
   path: string;
@@ -13,6 +14,11 @@ export function FotoAbsenLink({ path, label }: Props) {
   const [memuat, setMemuat] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
   const [buka, setBuka] = useState(false);
+
+  useBackOverlay(buka, () => {
+    setBuka(false);
+    setUrl(null);
+  });
 
   const klik = async () => {
     setBuka(true);

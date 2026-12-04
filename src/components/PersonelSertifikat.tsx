@@ -15,6 +15,7 @@ import {
   triggerDataUrlDownload,
 } from '../utils/fileVault';
 import { useBackOverlay } from '../utils/backNavigation';
+import { isNativeApp } from '../utils/nativeFile';
 
 export type CertKind = 'skttk' | 'k3';
 
@@ -348,7 +349,7 @@ export function PersonelSertifikat({
 
   /** Buka file di tab baru (pratinjau); bila popup diblokir, unduh langsung. */
   const view = async (doc: CompanyDoc) => {
-    const w = window.open('', '_blank');
+    const w = isNativeApp() ? null : window.open('', '_blank');
     const rec = await getVaultFile(doc.vaultFileId);
     if (!rec) {
       w?.close();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarDays, Clock, Download, ImageIcon, Info, Upload } from 'lucide-react';
+import { isNativeApp, saveBlobNative } from '../utils/nativeFile';
 
 const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const MONTHS = [
@@ -280,6 +281,10 @@ export function TaggingFoto() {
     canvas.toBlob(
       (blob) => {
         if (!blob) return;
+        if (isNativeApp()) {
+          void saveBlobNative(blob, `foto-tag-${Date.now()}.jpg`);
+          return;
+        }
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = `foto-tag-${Date.now()}.jpg`;

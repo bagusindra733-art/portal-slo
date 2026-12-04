@@ -26,6 +26,7 @@ import {
   type JenisIzin,
 } from '../utils/absensiUtils';
 import { SelfieModal } from './SelfieModal';
+import { useBackOverlay } from '../utils/backNavigation';
 
 interface Props {
   onToast?: (msg: string) => void;
@@ -98,6 +99,8 @@ export function AbsensiCard({ onToast }: Props) {
   const [lokasi, setLokasi] = useState<{ jarak: number; akurasi: number } | null>(null);
   const [selfie, setSelfie] = useState<'masuk' | 'pulang' | null>(null);
   const [fotoTertunda, setFotoTertunda] = useState<{ jenis: 'masuk' | 'pulang'; blob: Blob } | null>(null);
+
+  useBackOverlay(Boolean(selfie), () => setSelfie(null));
   const tanggalMuat = useRef<string>('');
 
   // Jam digital: tiap detik.

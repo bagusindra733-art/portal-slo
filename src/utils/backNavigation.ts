@@ -37,9 +37,11 @@ class BackNavigationManager {
   private isLoggedIn = false;
   private currentRoute: NavState | null = null;
   private currentHash: string = LOGIN_HASH;
+  private lastExitAttemptAt = 0;
   private rearmTimer: ReturnType<typeof setTimeout> | null = null;
   private onExitPrompt: (() => void) | null = null;
   private onRoutePop: ((nav: NavState) => boolean) | null = null;
+  private removeNativeBackListener: (() => void) | null = null;
 
   init(opts: BackNavInitOptions): () => void {
     this.onExitPrompt = opts.onExitPrompt;
@@ -47,6 +49,7 @@ class BackNavigationManager {
     this.isLoggedIn = opts.initialRoute !== null;
     this.currentRoute = opts.initialRoute;
     this.currentHash = opts.initialRoute ? navToHash(opts.initialRoute) : LOGIN_HASH;
+    this.lastExitAttemptAt = 0;
 
     if (!this.initialized && typeof window !== 'undefined') {
       this.initialized = true;
@@ -63,6 +66,8 @@ class BackNavigationManager {
       window.addEventListener('keydown', this.handleUserGesture, true);
       window.addEventListener('popstate', this.handlePopState);
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
+
+      void this.attachCapacitorBack();
     }
 
     return () => {
@@ -74,9 +79,65 @@ class BackNavigationManager {
       window.removeEventListener('keydown', this.handleUserGesture, true);
       window.removeEventListener('popstate', this.handlePopState);
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      this.removeNativeBackListener?.();
+      this.removeNativeBackListener = null;
       this.overlays = [];
       this.guardArmed = false;
+      this.lastExitAttemptAt = 0;
     };
+  }
+
+  private async attachCapacitorBack() {
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (!Capacitor.isNativePlatform() || !this.initialized) return;
+      const { App } = await import('@capacitor/app');
+      if (!this.initialized) return;
+      const listener = await App.addListener('backButton', () => {
+        this.handleCapacitorBack(() => {
+          void App.exitApp();
+        });
+      });
+      if (!this.initialized) {
+        void listener.remove();
+        return;
+      }
+      this.removeNativeBackListener = () => {
+        void listener.remove();
+      };
+    } catch {
+      /* berjalan di browser biasa (non-Capacitor) */
+    }
+  }
+
+  /** Penanganan tombol Kembali hardware di Android Capacitor APK. */
+  handleCapacitorBack(exitApp: () => void) {
+    if (this.overlays.length > 0) {
+      if (this.guardArmed && typeof window !== 'undefined' && window.history.length > 1) {
+        window.history.back();
+      } else {
+        this.overlays.pop()?.onClose();
+      }
+      return;
+    }
+
+    const inExitWindow =
+      !this.guardArmed &&
+      this.lastExitAttemptAt > 0 &&
+      Date.now() - this.lastExitAttemptAt <= EXIT_CONFIRM_WINDOW_MS;
+
+    if (inExitWindow) {
+      this.clearRearmTimer();
+      exitApp();
+      return;
+    }
+
+    if (this.guardArmed && typeof window !== 'undefined' && window.history.length > 1) {
+      window.history.back();
+      return;
+    }
+
+    this.triggerExitGuard();
   }
 
   private clearRearmTimer() {
@@ -95,6 +156,7 @@ class BackNavigationManager {
 
   private armGuard() {
     this.clearRearmTimer();
+    this.lastExitAttemptAt = 0;
     if (this.guardArmed || typeof window === 'undefined') return;
     try {
       window.history.pushState(this.buildCurrentState(), '', this.currentHash);
@@ -125,6 +187,7 @@ class BackNavigationManager {
     this.isLoggedIn = nav !== null;
     this.currentRoute = nav;
     this.currentHash = nav ? navToHash(nav) : LOGIN_HASH;
+    this.lastExitAttemptAt = 0;
     if (typeof window === 'undefined') return;
 
     const nextState = this.buildCurrentState();
@@ -170,9 +233,11 @@ class BackNavigationManager {
 
   private triggerExitGuard() {
     this.guardArmed = false;
+    this.lastExitAttemptAt = Date.now();
     this.clearRearmTimer();
     this.onExitPrompt?.();
     this.rearmTimer = setTimeout(() => {
+      this.lastExitAttemptAt = 0;
       if (!this.guardArmed && typeof document !== 'undefined' && document.visibilityState !== 'hidden') {
         this.armGuard();
       }

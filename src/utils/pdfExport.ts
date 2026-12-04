@@ -1,4 +1,5 @@
 import { blobToDataUrl } from './fileVault';
+import { isNativeApp, saveBlobNative } from './nativeFile';
 
 export interface PdfExportOptions {
   filename: string;
@@ -113,7 +114,11 @@ export async function exportElementToPdf(
   const dataUrl = await blobToDataUrl(blob);
 
   if (!skipDownload) {
-    pdf.save(safeName);
+    if (isNativeApp()) {
+      await saveBlobNative(blob, safeName);
+    } else {
+      pdf.save(safeName);
+    }
   }
 
   return {
