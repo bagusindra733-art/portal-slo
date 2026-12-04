@@ -35,8 +35,33 @@ interface Posisi {
   akurasi: number;
 }
 
-/** Ambil posisi GPS sekali. Galat diterjemahkan ke pesan yang bisa ditindaklanjuti pengguna. */
-function ambilPosisi(): Promise<Posisi> {
+/** GPS lewat plugin native (hanya di APK). Mengembalikan null bila plugin tidak ada di APK ini. */
+async function ambilPosisiNative(): Promise<Posisi | null> {
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('Geolocation')) return null;
+    const { Geolocation } = await import('@capacitor/geolocation');
+    let izin = await Geolocation.checkPermissions();
+    if (izin.location !== 'granted') izin = await Geolocation.requestPermissions({ permissions: ['location'] });
+    if (izin.location !== 'granted' && izin.coarseLocation !== 'granted') {
+      throw new Error('Izin lokasi ditolak. Aktifkan izin Lokasi untuk Portal SLO di pengaturan HP, lalu coba lagi.');
+    }
+    const p = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 });
+    return { lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/izin lokasi ditolak/i.test(msg)) throw e;
+    if (/not implemented|unimplemented|not available/i.test(msg)) return null;
+    if (/timeout/i.test(msg)) throw new Error('Lokasi belum didapat. Pindah ke area terbuka atau dekat jendela, lalu coba lagi.');
+    if (/disabled|location services/i.test(msg)) throw new Error('GPS HP sedang mati. Nyalakan Lokasi dari panel notifikasi, lalu coba lagi.');
+    throw new Error('Lokasi tidak tersedia (' + msg + ').');
+  }
+}
+
+/** Ambil posisi GPS sekali. Di APK dipakai plugin native; di browser memakai navigator.geolocation. */
+async function ambilPosisi(): Promise<Posisi> {
+  const native = await ambilPosisiNative();
+  if (native) return native;
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) {
       reject(new Error('Perangkat ini tidak mendukung lokasi (GPS).'));
