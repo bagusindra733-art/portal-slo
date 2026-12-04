@@ -4,10 +4,12 @@ import {
   ABSENSI_TERSEDIA,
   absenMasuk,
   absenPulang,
+  catatFotoAbsen,
   getAbsensiSaya,
   getInfoHariIni,
   getPengaturanAbsensi,
   getWajibAbsenSaya,
+  unggahFotoAbsen,
 } from '../services/absensiApi';
 import {
   LABEL_IZIN,
@@ -24,6 +26,7 @@ import {
   type AbsensiRow,
   type JenisIzin,
 } from '../utils/absensiUtils';
+import { SelfieModal } from './SelfieModal';
 
 interface Props {
   onToast?: (msg: string) => void;
@@ -94,6 +97,8 @@ export function AbsensiCard({ onToast }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lokasi, setLokasi] = useState<{ jarak: number; akurasi: number } | null>(null);
+  const [selfie, setSelfie] = useState<'masuk' | 'pulang' | null>(null);
+  const [fotoTertunda, setFotoTertunda] = useState<{ jenis: 'masuk' | 'pulang'; blob: Blob } | null>(null);
   const tanggalMuat = useRef<string>('');
 
   // Jam digital: tiap detik.
@@ -134,7 +139,19 @@ export function AbsensiCard({ onToast }: Props) {
   const jamMenit = jam.slice(0, 5);
   const kantorBelumDiatur = set.lat === null || set.lng === null;
 
-  const catat = async (jenis: 'masuk' | 'pulang') => {
+  /** Unggah selfie lalu kaitkan ke absen. Bila gagal, absen tetap tercatat dan foto bisa diunggah ulang. */
+  const kirimFoto = async (jenis: 'masuk' | 'pulang', foto: Blob) => {
+    try {
+      const path = await unggahFotoAbsen(jenis, tanggal, foto);
+      setRow(await catatFotoAbsen(jenis, path));
+      setFotoTertunda(null);
+    } catch (e) {
+      setFotoTertunda({ jenis, blob: foto });
+      setError(`${e instanceof Error ? e.message : 'Foto gagal dikirim.'} Absen sudah tercatat; unggah ulang fotonya.`);
+    }
+  };
+
+  const proses = async (jenis: 'masuk' | 'pulang', foto: Blob | null) => {
     setBusy(true);
     setError(null);
     try {
@@ -145,11 +162,26 @@ export function AbsensiCard({ onToast }: Props) {
       const hasil = jenis === 'masuk' ? await absenMasuk(pos.lat, pos.lng, pos.akurasi) : await absenPulang(pos.lat, pos.lng, pos.akurasi);
       setRow(hasil);
       onToast?.(jenis === 'masuk' ? 'Absen masuk tercatat.' : 'Absen pulang tercatat. Terima kasih atas kerja kerasnya.');
+      if (foto) await kirimFoto(jenis, foto);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Absen gagal. Coba lagi.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const ulangUnggah = async () => {
+    if (!fotoTertunda) return;
+    setBusy(true);
+    setError(null);
+    await kirimFoto(fotoTertunda.jenis, fotoTertunda.blob);
+    setBusy(false);
+  };
+
+  // Selfie diambil dulu (bila diwajibkan), baru lokasi dibaca dan absen dicatat.
+  const catat = (jenis: 'masuk' | 'pulang') => {
+    if (set.selfieWajib) setSelfie(jenis);
+    else void proses(jenis, null);
   };
 
   const cekJarak = async () => {
@@ -262,7 +294,7 @@ export function AbsensiCard({ onToast }: Props) {
               {status === 'belum' && (
                 <button
                   type="button"
-                  onClick={() => void catat('masuk')}
+                  onClick={() => catat('masuk')}
                   disabled={busy || kantorBelumDiatur}
                   className="sentuh-kecil inline-flex items-center justify-center gap-2 h-12 rounded-xl bg-[#0F1E3D] text-yellow-300 font-bold text-sm shadow-md hover:bg-[#172F63] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
@@ -273,7 +305,7 @@ export function AbsensiCard({ onToast }: Props) {
               {status === 'bekerja' && (
                 <button
                   type="button"
-                  onClick={() => void catat('pulang')}
+                  onClick={() => catat('pulang')}
                   disabled={busy || kantorBelumDiatur}
                   className="sentuh-kecil inline-flex items-center justify-center gap-2 h-12 rounded-xl bg-yellow-400 text-[#0F1E3D] font-bold text-sm shadow-md hover:bg-yellow-300 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
@@ -321,8 +353,30 @@ export function AbsensiCard({ onToast }: Props) {
               <span>{error}</span>
             </p>
           )}
+
+          {fotoTertunda && !busy && (
+            <button
+              type="button"
+              onClick={() => void ulangUnggah()}
+              className="inline-flex items-center justify-center gap-1.5 h-10 rounded-xl border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+            >
+              Unggah ulang foto {fotoTertunda.jenis}
+            </button>
+          )}
         </div>
       </div>
+
+      {selfie && (
+        <SelfieModal
+          jenis={selfie}
+          onClose={() => setSelfie(null)}
+          onSelesai={(foto) => {
+            const jenis = selfie;
+            setSelfie(null);
+            void proses(jenis, foto);
+          }}
+        />
+      )}
     </section>
   );
 }

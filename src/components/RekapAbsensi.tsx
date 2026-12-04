@@ -12,6 +12,7 @@ import {
   tambahIzin,
 } from '../services/absensiApi';
 import { isNativeApp, saveBlobNative } from '../utils/nativeFile';
+import { FotoAbsenLink } from './FotoAbsenLink';
 import {
   JENIS_IZIN,
   LABEL_IZIN,
@@ -62,7 +63,7 @@ function Stat({ label, nilai, warna }: { label: string; nilai: number | string; 
 /** Rekap absensi seluruh pegawai + pengaturan lokasi/jam. Hanya Admin (dijaga juga oleh RLS di database). */
 export function RekapAbsensi({ onToast }: Props) {
   const [set, setSet] = useState<AbsensiPengaturan>(PENGATURAN_AWAL);
-  const [draft, setDraft] = useState<{ lat: string; lng: string; radius: string; nama: string; masuk: string; pulang: string; hari: number[] }>({
+  const [draft, setDraft] = useState<{ lat: string; lng: string; radius: string; nama: string; masuk: string; pulang: string; hari: number[]; selfie: boolean }>({
     lat: '',
     lng: '',
     radius: String(PENGATURAN_AWAL.radiusM),
@@ -70,6 +71,7 @@ export function RekapAbsensi({ onToast }: Props) {
     masuk: PENGATURAN_AWAL.jamMasuk,
     pulang: PENGATURAN_AWAL.jamPulang,
     hari: PENGATURAN_AWAL.hariKerja,
+    selfie: PENGATURAN_AWAL.selfieWajib,
   });
   const hariIni = tanggalZona(new Date(), set.zona);
   const [bulan, setBulan] = useState(() => hariIni.slice(0, 7));
@@ -95,6 +97,7 @@ export function RekapAbsensi({ onToast }: Props) {
       masuk: p.jamMasuk,
       pulang: p.jamPulang,
       hari: p.hariKerja,
+      selfie: p.selfieWajib,
     });
 
   const muat = useCallback(async (b: string) => {
@@ -189,7 +192,7 @@ export function RekapAbsensi({ onToast }: Props) {
     if (draft.hari.length === 0) return onToast('Pilih minimal satu hari kerja.');
     setSimpan(true);
     try {
-      const baru: AbsensiPengaturan = { ...set, namaLokasi: draft.nama, lat, lng, radiusM: radius, jamMasuk: draft.masuk, jamPulang: draft.pulang, hariKerja: [...draft.hari].sort() };
+      const baru: AbsensiPengaturan = { ...set, namaLokasi: draft.nama, lat, lng, radiusM: radius, jamMasuk: draft.masuk, jamPulang: draft.pulang, hariKerja: [...draft.hari].sort(), selfieWajib: draft.selfie };
       await simpanPengaturanAbsensi(baru);
       setSet(baru);
       onToast('Pengaturan absensi disimpan.');
@@ -440,6 +443,7 @@ export function RekapAbsensi({ onToast }: Props) {
                   <th className="py-2 px-2 font-semibold">Nama</th>
                   <th className="py-2 px-2 font-semibold">Masuk</th>
                   <th className="py-2 px-2 font-semibold">Pulang</th>
+                  <th className="py-2 px-2 font-semibold">Foto</th>
                   <th className="py-2 pl-2 font-semibold">Keterangan</th>
                 </tr>
               </thead>
@@ -450,6 +454,18 @@ export function RekapAbsensi({ onToast }: Props) {
                     <td className="py-2 px-2 font-semibold text-slate-800">{nama.get(r.userId) ?? '(akun dihapus)'}</td>
                     <td className="py-2 px-2 tabular-nums">{jamDari(r.masukAt, set.zona)}</td>
                     <td className="py-2 px-2 tabular-nums">{r.pulangAt ? jamDari(r.pulangAt, set.zona) : r.tanggal < hariIni ? <span className="text-red-600 font-semibold">lupa</span> : '-'}</td>
+                    <td className="py-2 px-2">
+                      <div className="flex flex-wrap items-center gap-1">
+                        {r.fotoMasuk && <FotoAbsenLink path={r.fotoMasuk} label="Masuk" />}
+                        {r.fotoPulang && <FotoAbsenLink path={r.fotoPulang} label="Pulang" />}
+                        {set.selfieWajib && ((r.masukAt && !r.fotoMasuk) || (r.pulangAt && !r.fotoPulang)) && (
+                          <span className="text-[11px] font-semibold text-amber-600">
+                            {r.masukAt && !r.fotoMasuk && r.pulangAt && !r.fotoPulang ? 'tanpa foto' : r.masukAt && !r.fotoMasuk ? 'masuk tanpa foto' : 'pulang tanpa foto'}
+                          </span>
+                        )}
+                        {!r.fotoMasuk && !r.fotoPulang && !set.selfieWajib && <span className="text-slate-300">-</span>}
+                      </div>
+                    </td>
                     <td className="py-2 pl-2 text-slate-600">
                       {r.terlambatMenit > 0 && <span className="mr-2 text-amber-600 font-semibold">Terlambat {teksSelisih(r.terlambatMenit)}</span>}
                       {r.pulangCepatMenit > 0 && <span className="text-slate-500">Pulang {teksSelisih(r.pulangCepatMenit)} lebih awal</span>}
@@ -465,7 +481,7 @@ export function RekapAbsensi({ onToast }: Props) {
                 ))}
                 {barisLog.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-400">Belum ada absensi pada bulan ini.</td>
+                    <td colSpan={6} className="py-6 text-center text-slate-400">Belum ada absensi pada bulan ini.</td>
                   </tr>
                 )}
               </tbody>
@@ -528,6 +544,17 @@ export function RekapAbsensi({ onToast }: Props) {
             })}
           </div>
         </fieldset>
+        <label className="mt-4 flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={draft.selfie}
+            onChange={(e) => setDraft({ ...draft, selfie: e.target.checked })}
+            className="mt-0.5 h-4 w-4 cursor-pointer"
+          />
+          <span>
+            <b>Wajib selfie</b> saat absen masuk dan pulang. Foto disimpan privat dan hanya bisa dilihat Admin dan pemiliknya.
+          </span>
+        </label>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
             type="button"
