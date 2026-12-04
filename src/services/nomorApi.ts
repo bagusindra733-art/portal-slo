@@ -3,12 +3,12 @@
  * yang atomik, jadi dua orang yang menyimpan bersamaan tidak pernah mendapat nomor yang sama.
  *
  * Perilaku:
- *  - Backend akun bukan Supabase (mode Google Sheet)  -> 'lokal' : pakai penghitungan lama di browser.
+ *  - Supabase belum dikonfigurasi di build ini                          -> 'lokal' : pakai penghitungan lama di browser.
  *  - Fungsi belum dipasang di database (migrasi 0003 belum dijalankan) -> 'lokal' (portal tetap jalan).
  *  - Gagal karena sebab lain (internet putus, tidak berwenang)        -> 'gagal' : jangan simpan,
  *    karena menebak nomor di saat server tak terjangkau justru bisa menghasilkan nomor kembar.
  */
-import { AUTH_BACKEND } from './backendConfig';
+import { SUPABASE_CONFIGURED } from './backendConfig';
 import { getSupabase } from './supabaseClient';
 
 /** 'proyek' = nomor urut proyek (RFQ-yymm-NNN) yang juga jadi nomor urut ST/JSA/Surat Jalan; berlaku global, tahun = 0. */
@@ -23,7 +23,7 @@ export type HasilNomor =
 const FUNGSI_TIDAK_ADA = 'PGRST202';
 
 export async function ambilNomorUrut(jenis: JenisNomor, tahun: number): Promise<HasilNomor> {
-  if (AUTH_BACKEND !== 'supabase') return { status: 'lokal' };
+  if (!SUPABASE_CONFIGURED) return { status: 'lokal' };
   try {
     const { data, error } = await getSupabase().rpc('ambil_nomor', { p_jenis: jenis, p_tahun: tahun });
     if (error) {

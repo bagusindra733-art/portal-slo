@@ -1,9 +1,9 @@
 /**
- * Akses server untuk Absensi. Hanya tersedia bila login memakai Supabase (VITE_AUTH_BACKEND=supabase),
+ * Akses server untuk Absensi. Hanya tersedia bila Supabase sudah dikonfigurasi (VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY),
  * karena aturan "Admin saja yang boleh melihat rekap" dijaga oleh RLS di database
  * (lihat supabase/migrations/0006_absensi.sql), bukan oleh tampilan.
  */
-import { AUTH_BACKEND } from './backendConfig';
+import { SUPABASE_CONFIGURED } from './backendConfig';
 import { getSupabase } from './supabaseClient';
 import {
   HARI_KERJA_DEFAULT,
@@ -18,9 +18,9 @@ import {
   type PegawaiAbsensi,
 } from '../utils/absensiUtils';
 
-export const ABSENSI_TERSEDIA = AUTH_BACKEND === 'supabase';
+export const ABSENSI_TERSEDIA = SUPABASE_CONFIGURED;
 
-const TIDAK_TERSEDIA = 'Absensi membutuhkan login Supabase (VITE_AUTH_BACKEND=supabase).';
+const TIDAK_TERSEDIA = 'Absensi membutuhkan Supabase (isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY).';
 
 interface PengaturanDb {
   nama_lokasi: string;
