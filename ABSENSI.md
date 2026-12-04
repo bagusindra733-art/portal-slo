@@ -22,16 +22,17 @@ Dari web tidak ada cara pasti mendeteksi lokasi palsu. Sistem hanya **menandai**
 
 Penanda tampil di Log harian (ikon peringatan), kolom "Dicek" di rekap, dan kolom "Catatan GPS" di CSV. Penanda **bukan bukti kecurangan** dan tidak memblokir absen. Deteksi mock-location yang sebenarnya butuh plugin native Android, belum dipasang.
 
-## Selfie absensi
-- Saat **Wajib selfie** aktif (Rekap Absensi > Pengaturan), tombol Absen Masuk/Pulang membuka kamera depan lebih dulu. Tidak ada pilihan galeri; foto diambil langsung dan dikompres (sisi maks 640 px, sekitar 200 KB).
-- Urutan: selfie -> baca GPS -> absen dicatat di server -> foto diunggah ke bucket privat `absensi-foto` dan dikaitkan ke absen (`absen_set_foto`).
-- Bila unggah foto gagal (mis. sinyal putus), absen **tetap tercatat** dan muncul tombol **Unggah ulang foto**. Foto yang belum terunggah tampil sebagai "tanpa foto" di Log harian.
+## Selfie absensi (wajib, dijaga server)
+- Saat **Wajib selfie** aktif (Rekap Absensi > Pengaturan; default aktif setelah migrasi 0008), tombol Absen Masuk/Pulang membuka kamera depan lebih dulu. Tidak ada pilihan galeri; foto diambil langsung dan dikompres (sisi maks 640 px, sekitar 200 KB).
+- Urutan: selfie -> baca GPS -> foto diunggah ke bucket privat `absensi-foto` -> `absen_masuk` / `absen_pulang` dipanggil bersama path foto.
+- **Server menolak absen tanpa foto yang sah** (fungsi `absensi_cek_foto`): foto harus milik akun itu, benar-benar ada di Storage, diunggah paling lama 10 menit lalu, dan belum pernah dipakai di absen lain. Foto lama atau foto orang lain tidak bisa dipakai ulang.
+- Bila unggah foto gagal (mis. sinyal putus), absen **tidak tercatat**; foto yang sudah diambil disimpan sementara dan muncul tombol **Kirim ulang**, jadi tidak perlu selfie ulang.
 - Foto hanya bisa dilihat pemiliknya dan Admin (tombol Masuk/Pulang di kolom Foto pada Log harian). Hanya Admin yang bisa menghapus foto (Supabase Dashboard > Storage > absensi-foto).
-- Selfie **tidak membuktikan lokasi** dan tidak ada pengenalan wajah otomatis; Admin memeriksa manual. Karena foto dikaitkan setelah absen tercatat, absen tanpa foto tidak diblokir server; pantau penanda "tanpa foto".
+- Selfie **tidak membuktikan lokasi** dan tidak ada pengenalan wajah otomatis; Admin memeriksa manual. Baris absen lama (sebelum selfie diaktifkan) tampil "tanpa foto" di Log harian.
 - Android: izin kamera sudah ditambahkan oleh `scripts/android-permissions.mjs`.
 
 ## Pemasangan
-1. Jalankan berurutan di SQL Editor Supabase: `supabase/migrations/0006_absensi.sql`, `0007_absensi_izin_libur.sql`, lalu `0008_absensi_selfie.sql` (semuanya aman diulang). **Jalankan 0008 sebelum memasang kode baru**, karena kode membaca kolom foto.
+1. Jalankan berurutan di SQL Editor Supabase: `supabase/migrations/0006_absensi.sql`, `0007_absensi_izin_libur.sql`, lalu `0008_absensi_selfie.sql` (semuanya aman diulang). **Jalankan 0008 sebelum memasang kode baru**: kode memanggil `absen_masuk`/`absen_pulang` versi baru (4 argumen), dan versi lama dihapus oleh migrasi ini.
 2. Pastikan `VITE_AUTH_BACKEND=supabase` (absensi memakai identitas Supabase).
 3. Login sebagai Admin → menu kecil di bawah sidebar **Rekap Absensi** → Pengaturan absensi →
    berdiri di kantor, klik **Pakai lokasi saya**, atur radius dan hari kerja, **Simpan**. Sebelum lokasi kantor diisi, tombol absen nonaktif.
