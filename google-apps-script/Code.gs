@@ -124,6 +124,9 @@ function doPost(e) {
         out = sess.role === 'teknis' ? saveAccount_(req.account, !!req.isNew, sess.u) : FORBIDDEN_ACCT;
       } else if (action === 'resetPassword') {
         out = sess.role === 'teknis' ? resetPassword_(String(req.username || '').trim().toLowerCase()) : FORBIDDEN_ACCT;
+      } else if (action === 'listFiles') {
+        // Hanya untuk skrip migrasi (scripts/migrate-files.mjs): daftar semua dokumen di Drive.
+        out = sess.role === 'teknis' ? listFiles_() : FORBIDDEN_ACCT;
       } else {
         out = { ok: false, error: 'Aksi tidak dikenal.' };
       }
@@ -368,9 +371,45 @@ function inspectorIdOf_(username) {
   return '';
 }
 
+/**
+ * MIGRASI SUPABASE (Fase 1): token JWT Supabase (diawali "eyJ") diterima sebagai sesi.
+ * Divalidasi ke Supabase lewat RPC my_profile() (dipanggil dengan token pengguna itu sendiri), jadi tanda tangan JWT,
+ * masa berlaku, dan status akun aktif dicek Supabase. Hasil di-cache 60 detik. Butuh Script Properties:
+ * SUPABASE_URL (mis. https://xxxx.supabase.co) dan SUPABASE_ANON_KEY.
+ */
+function supabaseSession_(token) {
+  var props = PropertiesService.getScriptProperties();
+  var url = props.getProperty('SUPABASE_URL');
+  var key = props.getProperty('SUPABASE_ANON_KEY');
+  if (!url || !key) return null;
+  var cache = CacheService.getScriptCache();
+  var ck = 'sbs:' + sha256_(token);
+  var hit = cache.get(ck);
+  if (hit) { try { return JSON.parse(hit); } catch (e) { /* lanjut validasi ulang */ } }
+  try {
+    var res = UrlFetchApp.fetch(url.replace(/\/+$/, '') + '/rest/v1/rpc/my_profile', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: '{}',
+      headers: { apikey: key, Authorization: 'Bearer ' + token },
+      muteHttpExceptions: true
+    });
+    if (res.getResponseCode() !== 200) return null;
+    var rows = JSON.parse(res.getContentText());
+    var p = Array.isArray(rows) ? rows[0] : rows;
+    if (!p || !p.aktif || ROLES.indexOf(String(p.role)) < 0) return null;
+    var sess = { u: String(p.username), role: String(p.role), i: String(p.inspector_id || ''), t: Date.now() };
+    cache.put(ck, JSON.stringify(sess), 60);
+    return sess;
+  } catch (e) {
+    return null;
+  }
+}
+
 function getSession_(token) {
   token = String(token || '');
   if (token.length < 32) return null;
+  if (token.indexOf('eyJ') === 0) return supabaseSession_(token);
   var raw = CacheService.getScriptCache().get('sess:' + token);
   if (!raw) return null;
   var sess;
@@ -554,6 +593,26 @@ function getFile_(id, role) {
       dataUrl: 'data:' + mime + ';base64,' + Utilities.base64Encode(blob.getBytes())
     }
   };
+}
+
+/** Daftar semua dokumen (folder utama + subfolder), tanpa database.json & cadangannya. Dipakai migrasi ke Supabase Storage. */
+function listFiles_() {
+  var out = [];
+  var collect = function (folder, key) {
+    var it = folder.getFiles();
+    while (it.hasNext()) {
+      var f = it.next();
+      var n = f.getName();
+      if (key === '' && (n === DB_FILE || n === DB_BACKUP_FILE)) continue;
+      var meta = {};
+      try { meta = JSON.parse(f.getDescription() || '{}'); } catch (e) { /* abaikan */ }
+      out.push({ id: n, folder: key, name: meta.name || n, mimeType: meta.mimeType || f.getMimeType(),
+                 size: meta.size || f.getSize(), savedAt: meta.savedAt || '' });
+    }
+  };
+  collect(getFolder_(), '');
+  Object.keys(SUBFOLDERS).forEach(function (k) { collect(getSubFolder_(k), k); });
+  return { ok: true, files: out };
 }
 
 function deleteFile_(id, role) {
@@ -924,6 +983,22 @@ function setupAkun() {
   sheet.setFrozenRows(1);
   sheet.autoResizeColumns(1, HEADERS.length);
   notify_('Catat username / password awal (password juga ada di tab Akun):\n\n' + report.join('\n'));
+}
+
+/**
+ * MIGRASI SUPABASE: jalankan SEKALI dari editor Apps Script. Mencetak JSON semua akun (termasuk HASH password)
+ * ke Log eksekusi. Simpan sebagai akun.json untuk scripts/import-accounts.mjs, lalu hapus dari mana pun.
+ * Sebaiknya jalankan menu "Amankan password (hash)" dulu agar tidak ada password teks biasa di hasilnya.
+ */
+function exportAkunSupabase() {
+  var acc = readAccounts_();
+  var data = acc.sheet.getDataRange().getValues();
+  var out = acc.rows.map(function (r) {
+    var o = publicAccount_(r);
+    o.hash = String(data[r.rowIndex - 1][acc.col.password]);
+    return o;
+  });
+  Logger.log(JSON.stringify(out, null, 2));
 }
 
 /** Menu di Google Sheet: ubah password teks biasa menjadi hash agar tidak terbaca. */

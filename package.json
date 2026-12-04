@@ -13,9 +13,21 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:rbac": "node scripts/rbac_test.cjs"
+    "test:rbac": "node scripts/rbac_test.cjs",
+    "test:legacy-hash": "node scripts/test_legacy_hash.mjs",
+    "test:rbac-port": "node --experimental-strip-types scripts/test_rbac_port.mjs",
+    "android:sync": "vite build && cap sync android && node scripts/android-permissions.mjs",
+    "android:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/app": "^7.0.1",
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/filesystem": "^7.1.0",
+    "@capacitor/geolocation": "^7.1.0",
+    "@capacitor/share": "^7.0.0",
+    "@capgo/capacitor-native-biometric": "^7.1.13",
+    "@supabase/supabase-js": "^2.45.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/qrcode": "^1.5.6",
     "@vitejs/plugin-react": "^6.1.1",
@@ -28,6 +40,8 @@
     "vite": "^8.3.0"
   },
   "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.4.0",
     "@eslint/js": "^9.39.0",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
