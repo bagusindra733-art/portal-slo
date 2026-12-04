@@ -25,18 +25,16 @@ import {
   SuratPenawaran,
 } from '../types/portal';
 import { WorkOrderModal } from './WorkOrderDoc';
+import { useBackOverlay } from '../utils/backNavigation';
 import { MobileSortBar } from './MobileSortBar';
 import { teksKapasitasItem } from '../data/katalogInstalasi';
 import { blobToDataUrl, deleteVaultFile, getVaultFile, putVaultFile, triggerDataUrlDownload } from '../utils/fileVault';
 import { namaPelangganLengkap } from './PelangganMenu';
-import { ambilNomorBebas } from '../services/nomorApi';
 import {
   newId,
   penawaranSiapPO,
   salesOrderDariPenawaran,
   suggestNoPO,
-  formatNoPO,
-  tahunBulanDari,
   terbilangRupiah,
 } from '../utils/penawaranUtils';
 import {
@@ -333,9 +331,10 @@ function SalesOrderForm({ mode, record, records, pelanggan, onSave, onBack, onTo
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<{ name: string; title: string; mimeType: string; dataUrl: string } | null>(null);
   const [previewBusy, setPreviewBusy] = useState<string | null>(null);
+
+  useBackOverlay(Boolean(preview), () => setPreview(null));
   /** Berkas yang diunggah di sesi form ini (dibuang dari server bila form ditutup tanpa Save). */
   const baruRef = useRef<string[]>([]);
   /** Berkas tersimpan yang dihapus di form ini (benar-benar dihapus dari server saat Save). */
@@ -457,41 +456,16 @@ function SalesOrderForm({ mode, record, records, pelanggan, onSave, onBack, onTo
     onToast(msg);
   };
 
-  const handleSave = async () => {
-    if (saving) return;
+  const handleSave = () => {
     if (!rec.poDate) return gagal('po', 'PO Date wajib diisi');
-    // Nomor PO yang diedit tetap. Nomor PO BARU diambil dari server di langkah terakhir (setelah semua
-    // isian valid), supaya tidak ada nomor terbuang dan dua orang tidak pernah mendapat nomor yang sama.
-    if (mode === 'edit') {
-      const poEdit = rec.poNo.trim();
-      if (!poEdit) return gagal('po', 'PO No wajib diisi');
-      if (records.some((r) => r.id !== rec.id && (r.poNo || '').trim().toLowerCase() === poEdit.toLowerCase())) {
-        return gagal('po', `PO No ${poEdit} sudah dipakai`);
-      }
+    // Nomor PO baru selalu dihitung ulang saat disimpan (menghindari bentrok); nomor yang diedit tetap.
+    const poNo = mode === 'edit' ? rec.poNo.trim() : suggestNoPO(records, rec.poDate);
+    if (!poNo) return gagal('po', 'PO No wajib diisi');
+    if (records.some((r) => r.id !== rec.id && (r.poNo || '').trim().toLowerCase() === poNo.toLowerCase())) {
+      return gagal('po', `PO No ${poNo} sudah dipakai`);
     }
     const dp = Number(rec.dp);
     if (!Number.isFinite(dp) || dp < 0 || dp > 100) return gagal('po', 'DP harus antara 0 dan 100 (%)');
-
-    let poNo = rec.poNo.trim();
-    if (mode !== 'edit') {
-      setSaving(true);
-      try {
-        const dariServer = await ambilNomorBebas(
-          'po',
-          rec.poDate,
-          formatNoPO,
-          (t) => tahunBulanDari(t).year,
-          (n) => records.some((r) => (r.poNo || '').trim().toLowerCase() === n.toLowerCase()),
-        );
-        poNo = dariServer ?? suggestNoPO(records, rec.poDate);
-      } catch (err) {
-        setSaving(false);
-        return gagal('po', err instanceof Error ? err.message : 'Gagal mengambil nomor PO');
-      }
-      setSaving(false);
-    }
-    if (!poNo) return gagal('po', 'PO No wajib diisi');
-
     hapusRef.current.forEach((id) => void deleteVaultFile(id));
     hapusRef.current = [];
     baruRef.current = [];
@@ -504,8 +478,8 @@ function SalesOrderForm({ mode, record, records, pelanggan, onSave, onBack, onTo
         Back
       </button>
       {!readOnly && (
-        <button type="button" onClick={() => void handleSave()} disabled={saving} className={`${btnViolet} disabled:opacity-60`}>
-          {saving ? 'Menyimpan…' : 'Save'}
+        <button type="button" onClick={handleSave} className={btnViolet}>
+          Save
         </button>
       )}
     </div>
@@ -888,6 +862,8 @@ interface CreateOrderProps {
 export function CreateOrder({ penawaran, pelanggan, salesOrders, onSave, onToast }: CreateOrderProps) {
   const [draft, setDraft] = useState<JoSoRecord | null>(null);
 
+  useBackOverlay(Boolean(draft), () => setDraft(null));
+
   const rows = useMemo<CreateRow[]>(
     () =>
       penawaranSiapPO(penawaran, salesOrders).map((p, i) => {
@@ -960,6 +936,9 @@ interface DataSalesOrderProps {
 export function DataSalesOrder({ records, pelanggan, signatures, onSave, onDelete, onToast, readOnly = false, toolbarAction }: DataSalesOrderProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [printId, setPrintId] = useState<string | null>(null);
+
+  useBackOverlay(Boolean(editingId), () => setEditingId(null));
+  useBackOverlay(Boolean(printId), () => setPrintId(null));
 
   const rows = useMemo<SalesOrderRow[]>(
     () =>

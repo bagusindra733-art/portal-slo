@@ -4,7 +4,6 @@ import {
   remoteGetFile,
   remotePutFile,
 } from '../services/accountApi';
-import { isNativeApp, saveBlobNative } from './nativeFile';
 
 export interface VaultFileRecord {
   id: string;
@@ -168,10 +167,6 @@ export async function deleteVaultFile(id: string): Promise<void> {
 }
 
 export function triggerDataUrlDownload(dataUrl: string, filename: string): void {
-  if (isNativeApp()) {
-    void fetch(dataUrl).then((r) => r.blob()).then((b) => saveBlobNative(b, filename));
-    return;
-  }
   const a = document.createElement('a');
   a.href = dataUrl;
   a.download = filename;
@@ -181,10 +176,6 @@ export function triggerDataUrlDownload(dataUrl: string, filename: string): void 
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string): void {
-  if (isNativeApp()) {
-    void saveBlobNative(blob, filename);
-    return;
-  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

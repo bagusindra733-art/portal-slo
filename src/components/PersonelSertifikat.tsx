@@ -14,7 +14,7 @@ import {
   putVaultFile,
   triggerDataUrlDownload,
 } from '../utils/fileVault';
-import { isNativeApp } from '../utils/nativeFile';
+import { useBackOverlay } from '../utils/backNavigation';
 
 export type CertKind = 'skttk' | 'k3';
 
@@ -322,6 +322,8 @@ export function PersonelSertifikat({
 }: Props) {
   const [editing, setEditing] = useState<{ id: string; kind: CertKind } | null>(null);
 
+  useBackOverlay(Boolean(editing), () => setEditing(null));
+
   // Form: tambah inspektor baru (SKTTK wajib, K3 opsional)
   const [iNama, setINama] = useState('');
   const [sReg, setSReg] = useState('');
@@ -346,7 +348,7 @@ export function PersonelSertifikat({
 
   /** Buka file di tab baru (pratinjau); bila popup diblokir, unduh langsung. */
   const view = async (doc: CompanyDoc) => {
-    const w = isNativeApp() ? null : window.open('', '_blank');
+    const w = window.open('', '_blank');
     const rec = await getVaultFile(doc.vaultFileId);
     if (!rec) {
       w?.close();

@@ -1,65 +1,115 @@
 import { PortalAccount } from '../types/portal';
-import {
-  sbChangePassword,
-  sbDbVersion,
-  sbDeleteAccount,
-  sbDeleteFile,
-  sbGetDb,
-  sbGetFile,
-  sbHasSession,
-  sbListAccounts,
-  sbLogin,
-  sbLogout,
-  sbPutDb,
-  sbPutFile,
-  sbResetPassword,
-  sbSaveAccount,
-  sbSetFoto,
-  sbWatchSignedOut,
-  type SbDbReply,
-} from './supabaseBackend';
 
-/**
- * Semua akses server lewat file ini, dan seluruhnya ke Supabase (akun, dokumen, database proyek).
- * Nama fungsi dipertahankan agar komponen yang memakainya tidak perlu diubah.
- */
+/** URL Web App Google Apps Script (lihat PANDUAN_AKUN_SHEET.md). Diisi lewat VITE_LOGIN_API_URL. */
+const LOGIN_API_URL = ((import.meta.env.VITE_LOGIN_API_URL as string | undefined) || '').trim();
 
-/** Dipanggil saat server menyatakan sesi tidak valid / berakhir. */
-let authExpiredHandler: (() => void) | null = null;
-let stopWatching: (() => void) | null = null;
-export const setAuthExpiredHandler = (fn: (() => void) | null): void => {
-  authExpiredHandler = fn;
-  stopWatching?.();
-  stopWatching = null;
-  // Sesi yang berakhir sendiri (token tak bisa diperbarui, dicabut) juga mengembalikan ke halaman login.
-  if (fn) {
-    try {
-      stopWatching = sbWatchSignedOut(() => authExpiredHandler?.());
-    } catch {
-      /* Supabase belum dikonfigurasi: kesalahan akan muncul saat login */
-    }
+const TOKEN_KEY = 'slo_session_token';
+
+/** Token sesi hasil login. Disimpan di sessionStorage: bertahan saat refresh, hilang saat tab ditutup / logout. */
+let sessionToken: string | null = (() => {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+})();
+
+const setToken = (t: string | null): void => {
+  sessionToken = t;
+  try {
+    if (t) sessionStorage.setItem(TOKEN_KEY, t);
+    else sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* abaikan */
   }
 };
 
-export const hasSessionToken = (): boolean => sbHasSession();
-export const clearSessionToken = (): void => {
-  void sbLogout();
+/** Dipanggil saat server menyatakan token tidak valid / kedaluwarsa. */
+let authExpiredHandler: (() => void) | null = null;
+export const setAuthExpiredHandler = (fn: (() => void) | null): void => {
+  authExpiredHandler = fn;
 };
 
-/** Akhiri sesi di server, lalu bersihkan sesi lokal. Tidak melempar error. */
+export const hasSessionToken = (): boolean => Boolean(sessionToken);
+export const clearSessionToken = (): void => setToken(null);
+
+/** Akhiri sesi di server (token dihapus), lalu bersihkan token di memori. Tidak melempar error. */
 export async function serverLogout(): Promise<void> {
-  return sbLogout();
+  const token = sessionToken;
+  setToken(null);
+  if (!token) return;
+  try {
+    await callApi({ action: 'logout', token }, 8000);
+  } catch {
+    /* abaikan: token tetap kedaluwarsa sendiri */
+  }
 }
 
 export class ApiAuthError extends Error {}
 /** Server menolak karena perubahan di luar hak peran pengguna. */
 export class ApiForbiddenError extends Error {}
-export class ApiNotFoundError extends Error {}
-export class ApiConflictError extends Error {}
 
-/** Cek username & password lewat Supabase Auth. Yang kembali hanya data akun (tanpa password). */
+interface ApiReply {
+  ok?: boolean;
+  error?: string;
+  code?: string;
+  account?: PortalAccount;
+  accounts?: ManagedAccount[];
+  password?: string;
+  token?: string;
+  file?: unknown;
+  state?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  folderUrl?: string;
+}
+
+/** Kirim satu permintaan ke Apps Script. Semua aksi lewat satu pintu, satu akun pemilik. */
+async function callApi(body: Record<string, unknown>, timeoutMs = 20000): Promise<ApiReply> {
+  if (!LOGIN_API_URL) {
+    throw new Error('Server akun belum dikonfigurasi. Isi VITE_LOGIN_API_URL (lihat PANDUAN_AKUN_SHEET.md).');
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    // text/plain menghindari preflight CORS yang tidak didukung Apps Script
+    const res = await fetch(LOGIN_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      redirect: 'follow',
+      signal: ctrl.signal,
+    });
+    return (await res.json()) as ApiReply;
+  } catch {
+    throw new Error('Tidak dapat menghubungi server akun. Periksa internet dan URL Apps Script.');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Cek username & password ke tab "Akun" di Google Sheet lewat Apps Script.
+ * Password dicek di sisi Google; yang kembali hanya data akun (tanpa password) dan token sesi.
+ */
 export async function verifyLogin(username: string, password: string): Promise<PortalAccount> {
-  return sbLogin(username, password);
+  const data = await callApi({ action: 'login', username, password });
+  if (!data.ok || !data.account) {
+    throw new Error(data.error || 'Username atau password tidak sesuai.');
+  }
+  setToken(data.token || null);
+  return data.account;
+}
+
+async function callWithSession(body: Record<string, unknown>, timeoutMs?: number): Promise<ApiReply> {
+  if (!sessionToken) throw new ApiAuthError('Belum login.');
+  const data = await callApi({ ...body, token: sessionToken }, timeoutMs);
+  if (!data.ok && data.code === 'AUTH') {
+    setToken(null);
+    authExpiredHandler?.();
+    throw new ApiAuthError(data.error || 'Sesi berakhir. Silakan login ulang.');
+  }
+  return data;
 }
 
 export interface RemoteFile {
@@ -69,68 +119,74 @@ export interface RemoteFile {
   size: number;
   dataUrl: string;
   savedAt: string;
-  /** Kunci folder dokumen: surat-tugas | surat-jalan | jsa | scan-ttd | laporan | inventaris | skttk. */
+  /** Kunci subfolder di Drive: surat-tugas | surat-jalan | jsa | scan-ttd | laporan | inventaris | skttk. */
   folder?: string;
 }
 
-/** Simpan dokumen ke Supabase Storage. */
+/** Simpan file ke Google Drive akun pemilik script. */
 export async function remotePutFile(file: RemoteFile): Promise<void> {
-  return sbPutFile(file);
+  const data = await callWithSession({ action: 'putFile', file }, 60000);
+  if (!data.ok) throw new Error(data.error || 'Gagal menyimpan dokumen ke server.');
 }
 
-/** Ambil dokumen dari Supabase Storage. null bila tidak ada. */
+/** Ambil file dari Drive pemilik script. null bila tidak ada. */
 export async function remoteGetFile(id: string): Promise<RemoteFile | null> {
-  return sbGetFile(id);
+  const data = await callWithSession({ action: 'getFile', id }, 60000);
+  if (data.ok && data.file) return data.file as RemoteFile;
+  if (data.code === 'NOT_FOUND') return null;
+  throw new Error(data.error || 'Gagal mengambil dokumen dari server.');
 }
 
 export async function remoteDeleteFile(id: string): Promise<void> {
-  await sbDeleteFile(id);
+  const data = await callWithSession({ action: 'deleteFile', id });
+  if (!data.ok) throw new Error(data.error || 'Gagal menghapus dokumen di server.');
 }
+
+export class ApiNotFoundError extends Error {}
+export class ApiConflictError extends Error {}
 
 export interface RemoteDbInfo {
   updatedAt: string;
   updatedBy?: string;
-}
-
-/**
- * Balasan database dari Supabase. AUTH: akun dinonaktifkan / sesi tak sah (sesi yang kedaluwarsa wajar
- * ditangani sbWatchSignedOut), jadi kembalikan ke halaman login.
- */
-function sbDbOk(reply: SbDbReply, fallbackMsg: string): SbDbReply {
-  if (reply.ok) return reply;
-  if (reply.code === 'AUTH') {
-    authExpiredHandler?.();
-    throw new ApiAuthError(reply.error || 'Sesi berakhir. Silakan login ulang.');
-  }
-  if (reply.code === 'CONFLICT') throw new ApiConflictError(reply.error);
-  if (reply.code === 'FORBIDDEN') throw new ApiForbiddenError(reply.error);
-  if (reply.code === 'NOT_FOUND') throw new ApiNotFoundError(reply.error);
-  throw new Error(reply.error || fallbackMsg);
+  folderUrl: string;
 }
 
 /** Simpan seluruh data portal ke server. baseUpdatedAt = versi server yang terakhir dibaca ('' bila belum ada). */
 export async function remotePutDb(state: unknown, baseUpdatedAt: string): Promise<RemoteDbInfo> {
-  const r = sbDbOk(await sbPutDb(state, baseUpdatedAt), 'Gagal menyimpan database ke server.');
-  return { updatedAt: r.updatedAt || '' };
+  const data = await callWithSession(
+    { action: 'putDb', state: JSON.stringify(state), baseUpdatedAt },
+    60000
+  );
+  if (!data.ok) {
+    if (data.code === 'CONFLICT') throw new ApiConflictError(data.error);
+    if (data.code === 'FORBIDDEN') throw new ApiForbiddenError(data.error);
+    throw new Error(data.error || 'Gagal menyimpan database ke server.');
+  }
+  return { updatedAt: data.updatedAt || '', folderUrl: data.folderUrl || '' };
 }
 
 /** Muat data portal dari server. */
 export async function remoteGetDb<T>(): Promise<{ state: T; info: RemoteDbInfo }> {
-  const r = sbDbOk(await sbGetDb(), 'Gagal memuat database dari server.');
-  return { state: r.state as T, info: { updatedAt: r.updatedAt || '', updatedBy: r.updatedBy } };
+  const data = await callWithSession({ action: 'getDb' }, 60000);
+  if (!data.ok || !data.state) {
+    if (data.code === 'NOT_FOUND') throw new ApiNotFoundError(data.error);
+    throw new Error(data.error || 'Gagal memuat database dari server.');
+  }
+  return {
+    state: JSON.parse(data.state) as T,
+    info: { updatedAt: data.updatedAt || '', updatedBy: data.updatedBy, folderUrl: data.folderUrl || '' },
+  };
 }
 
 /** Versi terakhir di server (ringan). null bila belum ada database. */
 export async function remoteDbVersion(): Promise<string | null> {
-  try {
-    return sbDbOk(await sbDbVersion(), 'Gagal memeriksa database server.').updatedAt || '';
-  } catch (err) {
-    if (err instanceof ApiNotFoundError) return null;
-    throw err;
-  }
+  const data = await callWithSession({ action: 'dbInfo' });
+  if (data.ok) return data.updatedAt || '';
+  if (data.code === 'NOT_FOUND') return null;
+  throw new Error(data.error || 'Gagal memeriksa database server.');
 }
 
-/** Akun seperti tercatat di tabel profiles (tanpa password). Dikelola Admin Teknis. */
+/** Akun seperti tercatat di tab "Akun" (tanpa password). Dikelola Admin Teknis. */
 export interface ManagedAccount {
   username: string;
   nama: string;
@@ -140,13 +196,17 @@ export interface ManagedAccount {
   inspectorId?: string;
   pjtName?: string;
   aktif: boolean;
-  /** Hanya saat ubah akun: username sebelum diganti (dikirim bila username diubah). */
-  originalUsername?: string;
 }
+
+const needOk = (data: ApiReply, fallback: string): void => {
+  if (!data.ok) throw new Error(data.error || fallback);
+};
 
 /** Admin: daftar semua akun. */
 export async function listAccounts(): Promise<ManagedAccount[]> {
-  return sbListAccounts();
+  const data = await callWithSession({ action: 'listAccounts' });
+  needOk(data, 'Gagal memuat daftar akun.');
+  return data.accounts || [];
 }
 
 /** Admin: tambah akun baru (isNew + password) atau ubah akun yang ada. */
@@ -154,26 +214,19 @@ export async function saveAccount(
   account: ManagedAccount & { password?: string },
   isNew: boolean
 ): Promise<void> {
-  return sbSaveAccount(account, isNew);
+  const data = await callWithSession({ action: 'saveAccount', account, isNew });
+  needOk(data, 'Gagal menyimpan akun.');
 }
 
 /** Admin: reset password. Password baru (acak) dikembalikan sekali untuk disampaikan ke pengguna. */
 export async function resetAccountPassword(username: string): Promise<string> {
-  return sbResetPassword(username);
-}
-
-/** Admin: hapus akun permanen (tidak bisa akun sendiri / Admin Teknis aktif terakhir). */
-export async function deleteAccount(username: string): Promise<void> {
-  return sbDeleteAccount(username);
+  const data = await callWithSession({ action: 'resetPassword', username });
+  needOk(data, 'Gagal mereset password.');
+  return data.password || '';
 }
 
 /** Semua pengguna: ganti password sendiri. */
 export async function changeOwnPassword(oldPassword: string, newPassword: string): Promise<void> {
-  return sbChangePassword(oldPassword, newPassword);
-}
-
-/** Semua pengguna: simpan atau hapus (dataUrl '') foto profil sendiri. Tersimpan di server. */
-export async function saveOwnPhoto(_username: string | undefined, dataUrl: string): Promise<'server'> {
-  await sbSetFoto(dataUrl);
-  return 'server';
+  const data = await callWithSession({ action: 'changePassword', oldPassword, newPassword });
+  needOk(data, 'Gagal mengganti password.');
 }

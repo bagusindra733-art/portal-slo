@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getSloTerbit, type SloRecord } from '../services/sloTerbitApi';
 import { Search, RefreshCw, FileSpreadsheet, X, ChevronLeft, ChevronRight, MapPin, BadgeCheck } from 'lucide-react';
-import { isNativeApp, saveBlobNative } from '../utils/nativeFile';
+import { useBackOverlay } from '../utils/backNavigation';
 
 export type { SloRecord };
 
@@ -65,6 +65,8 @@ export function SloTerbit() {
   const [pageSize, setPageSize] = useState(10);
   const [filterOpen, setFilterOpen] = useState(true);
   const [detail, setDetail] = useState<SloRecord | null>(null);
+
+  useBackOverlay(Boolean(detail), () => setDetail(null));
 
   useEffect(() => {
     let alive = true;
@@ -143,10 +145,6 @@ export function SloTerbit() {
       );
     }
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    if (isNativeApp()) {
-      void saveBlobNative(blob, `slo-terbit-${today}.csv`);
-      return;
-    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

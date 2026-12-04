@@ -809,14 +809,6 @@
 
 /* Overview: satu momen pembuka. Kartu naik berurutan, lalu enam langkah pipeline menyala satu per satu
    (mengikuti arah alur 1 ke 6). Angka menghitung naik lewat komponen CountUp. */
-/* Pola titik halus di kartu sapaan; memudar ke arah kiri agar teks tetap bersih. */
-.greeting-pattern {
-  background-image: radial-gradient(circle at 1px 1px, rgba(15, 30, 61, 0.14) 1px, transparent 0);
-  background-size: 14px 14px;
-  -webkit-mask-image: linear-gradient(to left, #000 0%, transparent 85%);
-  mask-image: linear-gradient(to left, #000 0%, transparent 85%);
-}
-
 @keyframes ov-rise {
   from {
     opacity: 0;

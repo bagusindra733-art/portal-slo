@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   LayoutDashboard,
   FolderKanban,
@@ -22,7 +22,6 @@ import {
   Grid3x3,
   SquarePen,
   Table2,
-  CalendarCheck,
 } from 'lucide-react';
 import {
   ALAT_PILIHAN,
@@ -53,7 +52,6 @@ import {
   getSignedArchives,
   isLeaderReadyForDocs,
   isoToday,
-  nomorDokumenProyek,
   SAVED_DOC_LABELS,
   seedDatabase,
   syncJoSoToProject,
@@ -61,8 +59,7 @@ import {
   syncProjectToJoSo,
 } from './utils/portalUtils';
 import { blobToDataUrl, clearLocalVault, deleteVaultFile, putVaultFile } from './utils/fileVault';
-import { formatNoPenawaran, newId, sinkronKlasifikasiDariPenawaran, suggestNoPenawaran, tahunBulanDari } from './utils/penawaranUtils';
-import { ambilNomorBebas, ambilNomorUrut } from './services/nomorApi';
+import { newId, sinkronKlasifikasiDariPenawaran, suggestNoPenawaran } from './utils/penawaranUtils';
 import { printWithPdfFallback } from './utils/pdfExport';
 import { serverLogout, hasSessionToken, setAuthExpiredHandler } from './services/accountApi';
 import { LoginView } from './components/LoginView';
@@ -73,12 +70,17 @@ import { useServerSync } from './hooks/useServerSync';
 import { clearPersistedUi } from './hooks/usePersistedState';
 import { contohPelanggan, contohPenawaran, contohSalesOrder } from './data/contohPenjualan';
 import { GantiPasswordModal } from './components/GantiPasswordModal';
-import { FotoProfilModal } from './components/FotoProfilModal';
-import { Avatar } from './components/Avatar';
-import { bacaFotoLokal } from './utils/fotoProfil';
 import { IdleWarningModal } from './components/IdleWarningModal';
 import { useIdleLogout } from './hooks/useIdleLogout';
 import { lazyRetry } from './utils/lazyRetry';
+import {
+  EXIT_CONFIRM_WINDOW_MS,
+  EXIT_TOAST_MESSAGE,
+  hashToNav,
+  navKey,
+  type NavState as HistoryNavState,
+} from './utils/navHistory';
+import { backNav, useBackOverlay } from './utils/backNavigation';
 
 // Halaman besar dimuat saat menunya dibuka (code splitting), bukan sekaligus saat login.
 const DaftarPekerjaan = lazyRetry(() => import('./components/DaftarPekerjaan'), 'DaftarPekerjaan');
@@ -88,7 +90,6 @@ const ResourcesManager = lazyRetry(() => import('./components/ResourcesManager')
 const RekapDokumen = lazyRetry(() => import('./components/RekapDokumen'), 'RekapDokumen');
 const InventarisPerusahaan = lazyRetry(() => import('./components/InventarisPerusahaan'), 'InventarisPerusahaan');
 const KelolaAkun = lazyRetry(() => import('./components/KelolaAkun'), 'KelolaAkun');
-const RekapAbsensi = lazyRetry(() => import('./components/RekapAbsensi'), 'RekapAbsensi');
 const PanduanMenu = lazyRetry(() => import('./components/PanduanMenu'), 'PanduanMenu');
 const LayananSlo = lazyRetry(() => import('./components/LayananSlo'), 'LayananSlo');
 const InputPelanggan = lazyRetry(() => import('./components/PelangganMenu'), 'InputPelanggan');
@@ -191,7 +192,6 @@ type ActiveTab =
   | 'alat'
   | 'peringatan'
   | 'akun'
-  | 'rekap-absensi'
   | 'profil'
   | 'aplikasi'
   | 'input-pelanggan'
@@ -223,7 +223,7 @@ const TAB_ACCESS: Record<UserSession['role'], ActiveTab[]> = {
   // Direktur: review, komentar & TTD Surat Tugas
   direktur: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', ...PELANGGAN_TABS.filter((t) => t !== 'input-sales-order')],
   // Admin: kontrol penuh
-  teknis: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', ...PELANGGAN_TABS],
+  teknis: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'akun', 'profil', 'aplikasi', ...PELANGGAN_TABS],
   // Marketing: hanya JO & SO (+ pemberitahuan ke Admin di Daftar Pekerjaan)
   sales: ['panduan', 'overview', 'proyek', 'layanan-slo', 'inventaris', 'profil', 'aplikasi', ...PELANGGAN_TABS],
   // PJT: atur leader, review dokumen & laporan
@@ -306,7 +306,7 @@ function PenjualanBar({
 }
 
 /** Peran yang boleh membuka editor ST, JSA & Surat Jalan (langkah alur di Daftar Pekerjaan). */
-/** Peran yang boleh mengubah rekap JO/SO di server (harus sama dengan aturan joSoRecords di supabase/functions/_shared/rbac.ts). */
+/** Peran yang boleh mengubah rekap JO/SO di server (harus sama dengan DB_SECTION_ROLES.joSoRecords di Code.gs). */
 const JOSO_WRITER_ROLES: UserSession['role'][] = ['teknis', 'sales', 'direktur'];
 
 const DOC_EDITOR_ROLES: UserSession['role'][] = ['direktur', 'pjt', 'inspektor'];
@@ -430,13 +430,9 @@ const TAB_META: Record<ActiveTab, { title: string; subtitle: string }> = {
     title: 'PERINGATAN MASA BERLAKU',
     subtitle: 'Pemantauan H-60, H-30, H-7 & Penguncian Otomatis Kedaluwarsa',
   },
-  'rekap-absensi': {
-    title: 'REKAP ABSENSI',
-    subtitle: 'Kehadiran Pegawai, Keterlambatan & Pengaturan Lokasi Absen (Khusus Admin)',
-  },
   akun: {
     title: 'KELOLA AKUN',
-    subtitle: 'Tambah Pengguna, Ubah Peran, Nonaktifkan, Hapus Akun & Reset Password',
+    subtitle: 'Tambah Pengguna, Ubah Peran, Nonaktifkan Akun & Reset Password',
   },
   profil: {
     title: 'PROFIL LIT',
@@ -453,7 +449,7 @@ const NAV_KEY = 'slo_nav';
 
 const VALID_TABS: ActiveTab[] = [
   'panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris',
-  'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', ...PELANGGAN_TABS,
+  'personel', 'alat', 'peringatan', 'akun', 'profil', 'aplikasi', ...PELANGGAN_TABS,
 ];
 const VALID_DOCS: DocTab[] = ['surat-tugas', 'surat-jalan', 'jsa'];
 
@@ -475,16 +471,23 @@ function readStoredNav(): NavState {
   try {
     const sess = readStoredSession();
     if (!sess) return fallback;
+    const hashNav = hashToNav(window.location.hash);
     const stateFromHistory = window.history.state as Partial<NavState> | null;
     const raw = sessionStorage.getItem(NAV_KEY);
-    const st = (stateFromHistory?.tab ? stateFromHistory : raw ? JSON.parse(raw) : null) as Partial<NavState> | null;
-    if (!st || !st.tab || !VALID_TABS.includes(st.tab)) return fallback;
-    if (!TAB_ACCESS[sess.role]?.includes(st.tab)) return fallback;
+    const st = (hashNav?.tab
+      ? hashNav
+      : stateFromHistory?.tab
+      ? stateFromHistory
+      : raw
+      ? JSON.parse(raw)
+      : null) as Partial<NavState> | null;
+    if (!st || !st.tab || !VALID_TABS.includes(st.tab as ActiveTab)) return fallback;
+    if (!TAB_ACCESS[sess.role]?.includes(st.tab as ActiveTab)) return fallback;
     const doc =
-      st.tab === 'proyek' && st.doc && VALID_DOCS.includes(st.doc) && DOC_EDITOR_ROLES.includes(sess.role)
-        ? st.doc
+      st.tab === 'proyek' && st.doc && VALID_DOCS.includes(st.doc as DocTab) && DOC_EDITOR_ROLES.includes(sess.role)
+        ? (st.doc as DocTab)
         : null;
-    return { tab: st.tab, proj: typeof st.proj === 'string' ? st.proj : null, doc };
+    return { tab: st.tab as ActiveTab, proj: typeof st.proj === 'string' ? st.proj : null, doc };
   } catch {
     return fallback;
   }
@@ -529,23 +532,21 @@ export default function App() {
   const [editingPelangganId, setEditingPelangganId] = useState<string | null>(null);
   const [editingPenawaranId, setEditingPenawaranId] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{ msg: string; ms: number } | null>(null);
+  const toastMsg = toastState?.msg ?? null;
   const [printingGlobal, setPrintingGlobal] = useState(false);
   const [changePwOpen, setChangePwOpen] = useState(false);
-  const [fotoOpen, setFotoOpen] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
-  /** Mencegah klik ganda "Pilih Pekerjaan" saat nomor proyek sedang diambil dari server. */
-  const pilihBusyRef = useRef(false);
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
+  const showToast = (msg: string, ms = 3500) => {
+    setToastState({ msg, ms });
   };
 
   useEffect(() => {
-    if (!toastMsg) return;
-    const timer = setTimeout(() => setToastMsg(null), 3500);
+    if (!toastState) return;
+    const timer = setTimeout(() => setToastState(null), toastState.ms);
     return () => clearTimeout(timer);
-  }, [toastMsg]);
+  }, [toastState]);
 
   // Salinan sementara untuk refresh (F5): hanya saat sudah login, hanya di sessionStorage.
   useEffect(() => {
@@ -571,10 +572,7 @@ export default function App() {
 
   const alerts = useMemo(() => computeAlerts(db.insp, db.tools), [db.insp, db.tools]);
 
-  const handlePortalLogin = (loginSession: UserSession) => {
-    // Foto dari server (Supabase); bila tidak ada, foto cadangan yang tersimpan di browser ini.
-    const photoURL = loginSession.photoURL || bacaFotoLokal(loginSession.username) || undefined;
-    const newSession: UserSession = photoURL ? { ...loginSession, photoURL } : loginSession;
+  const handlePortalLogin = (newSession: UserSession) => {
     try {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(newSession));
     } catch {
@@ -588,20 +586,6 @@ export default function App() {
     }
     setActiveTab('overview');
     showToast(`Selamat datang, ${newSession.name}`);
-  };
-
-  /** Foto profil diganti/dihapus (url ''): perbarui sesi di layar dan salinan untuk refresh (F5). */
-  const handleFotoSaved = (url: string) => {
-    setSession((prev) => {
-      if (!prev) return prev;
-      const next: UserSession = { ...prev, photoURL: url || undefined };
-      try {
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
-      } catch {
-        /* abaikan */
-      }
-      return next;
-    });
   };
 
   const handleLogout = async () => {
@@ -624,6 +608,7 @@ export default function App() {
     void clearLocalVault();
     setDb({ ...seedDatabase(), role: db.role });
     setSelectedProjectId(null);
+    setAlurRow(null);
     setDocView(null);
     setMobileMenuOpen(false);
   };
@@ -689,24 +674,92 @@ export default function App() {
   const goHome = () => {
     setActiveTab('overview');
     setSelectedProjectId(null);
+    setAlurRow(null);
     setDocView(null);
     setMobileMenuOpen(false);
   };
 
-  // Tombol Kembali (HP/browser) mengikuti menu yang pernah dibuka, bukan keluar dari aplikasi.
+  // Overlay tingkat App yang ditutup duluan saat tombol Kembali ditekan.
+  useBackOverlay(Boolean(session) && mobileMenuOpen, () => setMobileMenuOpen(false));
+  useBackOverlay(Boolean(session) && panduanOpen, () => setPanduanOpen(false));
+  useBackOverlay(Boolean(session) && changePwOpen, () => setChangePwOpen(false));
+  useBackOverlay(Boolean(session) && confirmResetOpen, () => setConfirmResetOpen(false));
+
+  // Tombol Kembali (Android/browser): ikuti riwayat halaman dalam aplikasi, dan wajib tekan 2x untuk keluar.
   const navFromPop = useRef(false);
   const lastNavKey = useRef<string | null>(null);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const roleRef = useRef(db.role);
+  roleRef.current = db.role;
+  const showExitToastRef = useRef(() => {});
+  showExitToastRef.current = () => showToast(EXIT_TOAST_MESSAGE, EXIT_CONFIRM_WINDOW_MS);
 
-  useEffect(() => {
+  const buildNavState = (): HistoryNavState => ({
+    tab: activeTab,
+    proj: selectedProjectId,
+    doc: docView,
+    row: alurRow && alurRow.projectId === selectedProjectId ? alurRow.row : null,
+    popupOnly: Boolean(alurRow?.popupOnly && alurRow.projectId === selectedProjectId),
+  });
+
+  useLayoutEffect(() => {
+    const initNav = sessionRef.current ? buildNavState() : null;
+    lastNavKey.current = initNav ? navKey(initNav) : null;
+    return backNav.init({
+      initialRoute: initNav,
+      onExitPrompt: () => showExitToastRef.current(),
+      onRoutePop: (target) => {
+        if (!sessionRef.current) return false;
+        const nextTab: ActiveTab =
+          VALID_TABS.includes(target.tab as ActiveTab) && TAB_ACCESS[roleRef.current]?.includes(target.tab as ActiveTab)
+            ? (target.tab as ActiveTab)
+            : 'overview';
+        const nextProj = nextTab === 'proyek' ? (target.proj ?? null) : null;
+        const nextDoc: DocTab | null =
+          nextTab === 'proyek' &&
+          target.doc &&
+          VALID_DOCS.includes(target.doc as DocTab) &&
+          DOC_EDITOR_ROLES.includes(roleRef.current)
+            ? (target.doc as DocTab)
+            : null;
+        const nextRow = nextTab === 'proyek' && nextProj && target.row ? (target.row as AlurRowKey) : null;
+        const nextPopupOnly = Boolean(nextRow && target.popupOnly);
+        const resolved: HistoryNavState = {
+          tab: nextTab,
+          proj: nextProj,
+          doc: nextDoc,
+          row: nextRow,
+          popupOnly: nextPopupOnly,
+        };
+        const nextKey = navKey(resolved);
+        if (nextKey === lastNavKey.current) return false;
+        navFromPop.current = true;
+        lastNavKey.current = nextKey;
+        setMobileMenuOpen(false);
+        setActiveTab(nextTab);
+        setSelectedProjectId(nextProj);
+        setDocView(nextDoc);
+        setAlurRow(nextRow && nextProj ? { projectId: nextProj, row: nextRow, popupOnly: nextPopupOnly } : null);
+        return true;
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useLayoutEffect(() => {
     if (!session) {
-      lastNavKey.current = null;
+      if (lastNavKey.current !== null) {
+        lastNavKey.current = null;
+        backNav.syncRoute(null, 'replace');
+      }
       return;
     }
-    const key = `${activeTab}|${selectedProjectId ?? ''}|${docView ?? ''}`;
-    const state = { tab: activeTab, proj: selectedProjectId, doc: docView };
+    const nav = buildNavState();
+    const key = navKey(nav);
     if (lastNavKey.current === null) {
-      window.history.replaceState(state, '');
       lastNavKey.current = key;
+      backNav.syncRoute(nav, 'replace');
       return;
     }
     if (key === lastNavKey.current) return;
@@ -715,37 +768,9 @@ export default function App() {
       navFromPop.current = false;
       return;
     }
-    // Bila laci menu masih membuka entri riwayatnya sendiri, ganti entri itu (jangan menumpuk entri baru).
-    if ((window.history.state as { drawer?: boolean } | null)?.drawer) window.history.replaceState(state, '');
-    else window.history.pushState(state, '');
-  }, [session, activeTab, selectedProjectId, docView]);
-
-  // Laci menu HP punya entri riwayat sendiri: tombol Kembali menutup laci, bukan keluar dari aplikasi.
-  // (Harus dideklarasikan SETELAH efek navigasi di atas agar urutannya benar saat memilih menu.)
-  useEffect(() => {
-    if (!session) return;
-    const drawerInHistory = !!(window.history.state as { drawer?: boolean } | null)?.drawer;
-    if (mobileMenuOpen && !drawerInHistory) {
-      window.history.pushState({ tab: activeTab, proj: selectedProjectId, doc: docView, drawer: true }, '');
-    } else if (!mobileMenuOpen && drawerInHistory) {
-      window.history.back(); // ditutup lewat tombol X / area gelap: buang entri laci
-    }
+    backNav.syncRoute(nav, 'push');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mobileMenuOpen]);
-
-  useEffect(() => {
-    const onPop = (e: PopStateEvent) => {
-      const st = e.state as { tab?: ActiveTab; proj?: string | null; doc?: DocTab | null } | null;
-      if (!st?.tab) return;
-      setMobileMenuOpen(false);
-      if (`${st.tab}|${st.proj ?? ''}|${st.doc ?? ''}` !== lastNavKey.current) navFromPop.current = true;
-      setActiveTab(st.tab);
-      setSelectedProjectId(st.proj ?? null);
-      setDocView(st.doc ?? null);
-    };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [session, activeTab, selectedProjectId, docView, alurRow]);
 
   useEffect(() => {
     if (!panduanOpen) return;
@@ -767,6 +792,7 @@ export default function App() {
     setDocView(null);
     if (tab !== 'proyek') {
       setSelectedProjectId(null);
+      setAlurRow(null);
     }
     setMobileMenuOpen(false);
   };
@@ -783,26 +809,7 @@ export default function App() {
   };
 
   /** Daftar Pekerjaan → Pilih Pekerjaan: Admin menentukan PJT (Kusno / Fauzan), proyek dibuat bila belum ada, lalu diteruskan ke PJT. */
-  const handlePilihPekerjaan = async (target: { recId?: string; projectId?: string }, pjtName: string, note: string) => {
-    if (pilihBusyRef.current) return;
-    // Proyek baru (nomor RFQ-yymm-NNN, yang juga jadi nomor urut Surat Tugas/JSA/Surat Jalan) mengambil nomor
-    // urut dari server (atomik) — hanya bila proyeknya memang belum ada. Bila server tidak dipakai: cara lama.
-    let urutServer: number | null = null;
-    const recNow = target.recId ? db.joSoRecords.find((r) => r.id === target.recId) : undefined;
-    const projNow = db.proj.find((p) => p.id === target.projectId || (recNow && (p.id === recNow.projectId || p.joSoId === recNow.id)));
-    if (!projNow && recNow) {
-      pilihBusyRef.current = true;
-      try {
-        const hasil = await ambilNomorUrut('proyek', 0);
-        if (hasil.status === 'gagal') {
-          showToast(hasil.pesan);
-          return;
-        }
-        if (hasil.status === 'server') urutServer = hasil.urut;
-      } finally {
-        pilihBusyRef.current = false;
-      }
-    }
+  const handlePilihPekerjaan = (target: { recId?: string; projectId?: string }, pjtName: string, note: string) => {
     let label = '';
     setDb((prev) => {
       const rec = target.recId ? prev.joSoRecords.find((r) => r.id === target.recId) : undefined;
@@ -810,9 +817,8 @@ export default function App() {
       let nextSeq = prev.seq;
       let created = false;
       if (!proj && rec) {
-        const urut = urutServer ?? prev.seq + 1;
-        proj = syncJoSoToProject(rec, undefined, urut);
-        nextSeq = Math.max(prev.seq, urut);
+        proj = syncJoSoToProject(rec, undefined, prev.seq + 1);
+        nextSeq = prev.seq + 1;
         created = true;
       }
       if (!proj) return prev;
@@ -885,7 +891,7 @@ export default function App() {
   const handleUpdateProject = (updated: Project) => {
     setDb((prev) => {
       // Server hanya mengizinkan Admin, Sales & Direktur mengubah rekap JO/SO (lihat DB_SECTION_ROLES
-      // di supabase/functions/_shared/rbac.ts). Peran lain (PJT, Tenaga Teknik) hanya memperbarui proyek, kalau tidak server menolak.
+      // di Code.gs). Peran lain (PJT, Tenaga Teknik) hanya memperbarui proyek, kalau tidak server menolak.
       if (!JOSO_WRITER_ROLES.includes(prev.role)) {
         return {
           ...prev,
@@ -896,7 +902,7 @@ export default function App() {
         (r) => r.id === updated.joSoId || r.projectId === updated.id
       );
       if (!existingJoSo) {
-        // Direktur tidak berhak mengisi `joSoId` pada proyek (rbac.ts). Untuk proyek lama tanpa
+        // Direktur tidak berhak mengisi `joSoId` pada proyek (Code.gs PROJ_FIELDS). Untuk proyek lama tanpa
         // Sales Order, cukup perbarui proyeknya; rekap JO/SO dibuat oleh Admin/Marketing.
         if (prev.role === 'direktur') {
           return { ...prev, proj: prev.proj.map((p) => (p.id === updated.id ? updated : p)) };
@@ -965,18 +971,8 @@ export default function App() {
       ),
     ];
 
-    // Nomor ST / Surat Jalan / JSA otomatis dari nomor proyek (urut) + tanggal surat (bulan romawi/tahun).
-    // Bila editor sudah memuat proyek ini dengan urut yang sama, bulan & tahun dipertahankan agar tidak bergeser.
-    const nomorAuto = nomorDokumenProyek(project.no, today);
-    const nomorSama =
-      nomorAuto &&
-      db.suratTugas.projectId === project.id &&
-      db.suratTugas.nomorUrut === nomorAuto.nomorUrut;
-    const nomorBaru = nomorAuto && !nomorSama ? nomorAuto : {};
-
     const nextSt: SuratTugasData = {
       ...db.suratTugas,
-      ...nomorBaru,
       projectId: project.id,
       jenisAktif: jenisKey,
       jenisPekerjaan: cfg.jenis,
@@ -1067,7 +1063,7 @@ export default function App() {
       const pid = prev.suratTugas.projectId;
       const proj = prev.proj.find((x) => x.id === pid);
       if (!proj || !proj.team) return prev;
-      // Server hanya mengizinkan Leader proyek mengubah `team` (lihat rbac.ts). Anggota tim biasa
+      // Server hanya mengizinkan Leader proyek mengubah `team` (lihat checkProj_ di Code.gs). Anggota tim biasa
       // tetap bisa menyimpan dokumen, tetapi penyelarasan tim & alat dilewati agar penyimpanan tidak ditolak.
       if (prev.role === 'inspektor' && session?.inspectorId !== proj.team.lead) return prev;
       const names = prev.suratTugas.tenagaTeknik;
@@ -1254,31 +1250,16 @@ export default function App() {
   };
 
   /** Salin penawaran: nomor baru, tanggal hari ini, status draft — lalu langsung dibuka untuk diedit. */
-  const handleDuplicatePenawaran = async (id: string) => {
+  const handleDuplicatePenawaran = (id: string) => {
     const src = db.suratPenawaran.find((r) => r.id === id);
     if (!src) return;
     const today = isoToday();
     const now = new Date().toISOString();
-    // Nomor baru dari server (atomik); bila server tidak dipakai, penghitungan lokal seperti sebelumnya.
-    let noBaru: string;
-    try {
-      const dariServer = await ambilNomorBebas(
-        'penawaran',
-        today,
-        formatNoPenawaran,
-        (t) => tahunBulanDari(t).year,
-        (n) => db.suratPenawaran.some((r) => r.noPenawaran.trim().toLowerCase() === n.toLowerCase()),
-      );
-      noBaru = dariServer ?? suggestNoPenawaran(db.suratPenawaran, today);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal mengambil nomor penawaran');
-      return;
-    }
     const copy: SuratPenawaran = {
       ...src,
       id: newId('pnw'),
       tanggal: today,
-      noPenawaran: noBaru,
+      noPenawaran: suggestNoPenawaran(db.suratPenawaran, today),
       status: 'draft',
       items: src.items.map((it) => ({ ...it, id: newId('pit') })),
       createdAt: now,
@@ -1287,6 +1268,9 @@ export default function App() {
     setDb((prev) => ({ ...prev, suratPenawaran: [copy, ...prev.suratPenawaran] }));
     setEditingPenawaranId(copy.id);
     setActiveTab('input-penawaran');
+    setSelectedProjectId(null);
+    setAlurRow(null);
+    setDocView(null);
     setMobileMenuOpen(false);
     showToast('Penawaran disalin — periksa lalu simpan');
   };
@@ -1517,13 +1501,27 @@ export default function App() {
     }
   };
 
+  const toastBanner = toastMsg ? (
+    <div
+      key={toastMsg}
+      role="status"
+      className="toast-in no-print fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-5 left-4 right-4 sm:left-auto z-[70] flex items-center gap-2.5 bg-[#0F172A] text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl border border-white/10"
+    >
+      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+      <span>{toastMsg}</span>
+    </div>
+  ) : null;
+
   if (!session) {
     return (
-      <LoginView
-        inspectors={db.insp}
-        onPortalLogin={handlePortalLogin}
-        authError={authError}
-      />
+      <>
+        <LoginView
+          inspectors={db.insp}
+          onPortalLogin={handlePortalLogin}
+          authError={authError}
+        />
+        {toastBanner}
+      </>
     );
   }
 
@@ -1558,7 +1556,6 @@ export default function App() {
     [
       { id: 'profil', label: 'Profil LIT', icon: Building2 },
       { id: 'aplikasi', label: 'Aplikasi', icon: AppWindow },
-      { id: 'rekap-absensi', label: 'Rekap Absensi', icon: CalendarCheck },
       { id: 'akun', label: 'Kelola Akun', icon: UserCog },
     ] as { id: ActiveTab; label: string; icon: typeof Building2 }[]
   ).filter((t) => TAB_ACCESS[db.role].includes(t.id));
@@ -1788,16 +1785,7 @@ export default function App() {
           </div>
 
           <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2.5 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setFotoOpen(true)}
-              title="Ubah foto profil"
-              aria-label="Ubah foto profil"
-              className="shrink-0 rounded-full ring-2 ring-white/20 hover:ring-white/50 transition-shadow cursor-pointer"
-            >
-              <Avatar nama={session.name} fotoUrl={session.photoURL} className="w-9 h-9" teksClassName="text-xs" />
-            </button>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <div className="text-xs font-semibold text-white truncate">{session.name}</div>
               <div className="text-xs text-slate-400 truncate">
                 {ROLE_LABELS[db.role]}
@@ -1969,16 +1957,10 @@ export default function App() {
               visibleProjects={layananProjects}
               myInspectorId={session.inspectorId || activeInspectorId}
               pjtName={session.pjtName || session.name}
-              userName={session.name}
-              userPhotoUrl={session.photoURL}
-              onUbahFoto={() => setFotoOpen(true)}
-              onToast={showToast}
               onOpenProject={handleOpenProject}
               onNavigate={handleNavigate}
             />
           )}
-
-          {activeTab === 'rekap-absensi' && db.role === 'teknis' && <RekapAbsensi onToast={showToast} />}
 
           {activeTab === 'akun' && db.role === 'teknis' && (
             <KelolaAkun
@@ -1991,7 +1973,7 @@ export default function App() {
 
           {activeTab === 'inventaris' && (
             <>
-            <DokumenTabs active="inventaris" tabs={dokumenTabs} onChange={(id) => setActiveTab(id)} />
+            <DokumenTabs active="inventaris" tabs={dokumenTabs} onChange={(id) => handleNavigate(id)} />
             <InventarisPerusahaan
               role={db.role}
               userName={session.name}
@@ -2065,7 +2047,7 @@ export default function App() {
                 setActiveTab('input-penawaran');
               }}
               onDelete={handleDeletePenawaran}
-              onDuplicate={(id) => void handleDuplicatePenawaran(id)}
+              onDuplicate={handleDuplicatePenawaran}
               onToast={showToast}
             />
           )}
@@ -2112,7 +2094,7 @@ export default function App() {
 
           {activeTab === 'rekap-dokumen' && (
             <>
-            <DokumenTabs active="rekap-dokumen" tabs={dokumenTabs} onChange={(id) => setActiveTab(id)} />
+            <DokumenTabs active="rekap-dokumen" tabs={dokumenTabs} onChange={(id) => handleNavigate(id)} />
             <RekapDokumen
               role={db.role}
               readOnly={db.role === 'direktur' || db.role === 'sales'}
@@ -2136,7 +2118,7 @@ export default function App() {
               inspectors={db.insp}
               pjtName={session.pjtName || session.name}
               myInspectorId={session.inspectorId || activeInspectorId}
-              onPilihPekerjaan={(t, pjt, n) => void handlePilihPekerjaan(t, pjt, n)}
+              onPilihPekerjaan={handlePilihPekerjaan}
               onTunjukLeader={handleTunjukLeader}
               onOpenProject={handleOpenProject}
               onLayananSlo={handleOpenLayananSlo}
@@ -2169,7 +2151,7 @@ export default function App() {
 
           {(activeTab === 'peringatan' || activeTab === 'personel' || activeTab === 'alat') && (
             <>
-            {activeTab !== 'peringatan' && <DokumenTabs active={activeTab} tabs={dokumenTabs} onChange={(id) => setActiveTab(id)} />}
+            {activeTab !== 'peringatan' && <DokumenTabs active={activeTab} tabs={dokumenTabs} onChange={(id) => handleNavigate(id)} />}
             <ResourcesManager
               mode={activeTab}
               inspectors={db.insp}
@@ -2302,7 +2284,7 @@ export default function App() {
                 onUpdateSuratJalan={(next) => setDb((prev) => ({ ...prev, suratJalan: next }))}
                 onUpdateJsa={(next) => setDb((prev) => ({ ...prev, jsa: next }))}
                 onSaveDocArchive={handleSaveDocArchive}
-                onOpenRekapDokumen={() => setActiveTab('rekap-dokumen')}
+                onOpenRekapDokumen={() => handleNavigate('rekap-dokumen')}
                 onToast={showToast}
                 signatures={db.signatures || {}}
                 wizard={
@@ -2365,16 +2347,6 @@ export default function App() {
       })()}
 
       {changePwOpen && <GantiPasswordModal onClose={() => setChangePwOpen(false)} onToast={showToast} />}
-      {fotoOpen && session && (
-        <FotoProfilModal
-          nama={session.name}
-          username={session.username}
-          fotoUrl={session.photoURL}
-          onSaved={handleFotoSaved}
-          onClose={() => setFotoOpen(false)}
-          onToast={showToast}
-        />
-      )}
 
       {idle.secondsLeft !== null && (
         <IdleWarningModal
@@ -2450,16 +2422,7 @@ export default function App() {
       )}
 
       {/* Non-intrusive Toast Notification */}
-      {toastMsg && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="no-print toast-in fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-2rem)] flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0F1E3D] text-white text-sm font-semibold shadow-2xl border border-white/10"
-        >
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-yellow-400" aria-hidden="true" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
+      {toastBanner}
     </div>
   );
 }

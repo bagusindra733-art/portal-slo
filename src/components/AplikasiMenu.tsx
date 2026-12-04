@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { TaggingFoto } from './TaggingFoto';
+import { useBackOverlay } from '../utils/backNavigation';
 
 type AppId = 'tagging-foto';
 
@@ -71,6 +72,7 @@ const APPS: {
 
 export function AplikasiMenu() {
   const [openApp, setOpenApp] = useState<AppId | null>(null);
+  useBackOverlay(Boolean(openApp), () => setOpenApp(null));
   const current = APPS.find((a) => a.id === openApp);
 
   if (current) {

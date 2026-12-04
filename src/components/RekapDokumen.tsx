@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { usePersistedState } from '../hooks/usePersistedState';
+import { useBackOverlay } from '../utils/backNavigation';
 import {
   Archive,
   CheckCircle2,
@@ -82,6 +83,8 @@ export function RekapDokumen({
     mimeType: string;
     dataUrl: string;
   } | null>(null);
+
+  useBackOverlay(Boolean(previewScan), () => setPreviewScan(null));
 
   const canUploadScan =
     !readOnly && (role === 'teknis' || role === 'inspektor' || role === 'pjt');
