@@ -31,6 +31,7 @@ interface PengaturanDb {
   jam_pulang: string;
   zona: string;
   hari_kerja?: number[] | null;
+  selfie_wajib?: boolean | null;
 }
 
 interface AbsensiDb {
@@ -44,6 +45,8 @@ interface AbsensiDb {
   pulang_jarak_m: number | null;
   pulang_cepat_menit: number;
   curiga?: string | null;
+  foto_masuk?: string | null;
+  foto_pulang?: string | null;
 }
 
 const toPengaturan = (r: PengaturanDb): AbsensiPengaturan => ({
@@ -55,6 +58,7 @@ const toPengaturan = (r: PengaturanDb): AbsensiPengaturan => ({
   jamPulang: potongJam(r.jam_pulang),
   zona: r.zona,
   hariKerja: r.hari_kerja && r.hari_kerja.length > 0 ? r.hari_kerja : HARI_KERJA_DEFAULT,
+  selfieWajib: r.selfie_wajib === true,
 });
 
 const toRow = (r: AbsensiDb): AbsensiRow => ({
@@ -68,17 +72,19 @@ const toRow = (r: AbsensiDb): AbsensiRow => ({
   pulangJarakM: r.pulang_jarak_m,
   pulangCepatMenit: r.pulang_cepat_menit ?? 0,
   curiga: r.curiga ?? '',
+  fotoMasuk: r.foto_masuk ?? '',
+  fotoPulang: r.foto_pulang ?? '',
 });
 
 const KOLOM_ABSENSI =
-  'id,user_id,tanggal,masuk_at,masuk_jarak_m,terlambat_menit,pulang_at,pulang_jarak_m,pulang_cepat_menit,curiga';
+  'id,user_id,tanggal,masuk_at,masuk_jarak_m,terlambat_menit,pulang_at,pulang_jarak_m,pulang_cepat_menit,curiga,foto_masuk,foto_pulang';
 
 /** Pesan galat yang ramah; pesan dari fungsi database (aturan absen) ditampilkan apa adanya. */
 function galat(e: { message?: string; code?: string } | null, cadangan: string): Error {
   if (!e) return new Error(cadangan);
   if (e.code === 'P0001' || e.code === '42501' || e.code === '22023') return new Error(e.message || cadangan);
   if (e.code === '42P01' || e.code === '42703' || e.code === 'PGRST202' || e.code === 'PGRST204' || e.code === 'PGRST205') {
-    return new Error('Tabel absensi belum dibuat. Jalankan supabase/migrations/0006_absensi.sql dan 0007_absensi_izin_libur.sql.');
+    return new Error('Tabel absensi belum dibuat. Jalankan supabase/migrations/0006_absensi.sql, 0007_absensi_izin_libur.sql, dan 0008_absensi_selfie.sql.');
   }
   return new Error(cadangan);
 }
@@ -103,6 +109,7 @@ export async function simpanPengaturanAbsensi(p: AbsensiPengaturan): Promise<voi
       jam_masuk: p.jamMasuk,
       jam_pulang: p.jamPulang,
       hari_kerja: p.hariKerja,
+      selfie_wajib: p.selfieWajib,
       updated_at: new Date().toISOString(),
     })
     .eq('id', 1)
@@ -147,6 +154,36 @@ export async function absenPulang(lat: number, lng: number, akurasi: number): Pr
   });
   if (error) throw galat(error, 'Absen pulang gagal. Coba lagi.');
   return toRow(data as AbsensiDb);
+}
+
+const BUCKET_FOTO = 'absensi-foto';
+
+/** Unggah selfie ke bucket privat (folder = id akun). Mengembalikan path untuk dicatat lewat catatFotoAbsen. */
+export async function unggahFotoAbsen(jenis: 'masuk' | 'pulang', tanggal: string, foto: Blob): Promise<string> {
+  if (!ABSENSI_TERSEDIA) throw new Error(TIDAK_TERSEDIA);
+  const sb = getSupabase();
+  const { data: u } = await sb.auth.getUser();
+  if (!u.user) throw new Error('Sesi berakhir. Silakan login ulang.');
+  const path = `${u.user.id}/${tanggal}-${jenis}-${Date.now()}.jpg`;
+  const { error } = await sb.storage.from(BUCKET_FOTO).upload(path, foto, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw new Error('Foto gagal diunggah. Periksa internet lalu coba lagi.');
+  return path;
+}
+
+/** Kaitkan foto yang sudah terunggah ke absen hari ini. */
+export async function catatFotoAbsen(jenis: 'masuk' | 'pulang', path: string): Promise<AbsensiRow> {
+  if (!ABSENSI_TERSEDIA) throw new Error(TIDAK_TERSEDIA);
+  const { data, error } = await getSupabase().rpc('absen_set_foto', { p_jenis: jenis, p_path: path });
+  if (error) throw galat(error, 'Foto gagal dicatat. Coba lagi.');
+  return toRow(data as AbsensiDb);
+}
+
+/** URL sementara (5 menit) untuk menampilkan foto. Hanya pemilik foto dan Admin yang lolos RLS. */
+export async function urlFotoAbsen(path: string): Promise<string> {
+  if (!ABSENSI_TERSEDIA) throw new Error(TIDAK_TERSEDIA);
+  const { data, error } = await getSupabase().storage.from(BUCKET_FOTO).createSignedUrl(path, 300);
+  if (error || !data?.signedUrl) throw new Error('Foto tidak dapat dimuat.');
+  return data.signedUrl;
 }
 
 export interface RekapData {
