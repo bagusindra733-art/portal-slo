@@ -161,7 +161,7 @@ export function AbsensiCard({ onToast }: Props) {
   return (
     <section
       aria-label="Absensi kerja"
-      className="relative overflow-hidden rounded-2xl bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,30,61,0.05),0_12px_28px_-14px_rgba(15,30,61,0.18)]"
+      className="order-[-2] relative overflow-hidden rounded-2xl bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,30,61,0.05),0_12px_28px_-14px_rgba(15,30,61,0.18)]"
     >
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-[#0F1E3D] to-[#172F63]" />
 
