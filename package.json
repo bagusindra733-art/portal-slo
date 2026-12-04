@@ -25,6 +25,7 @@
     "@capacitor/filesystem": "^7.1.0",
     "@capacitor/geolocation": "^7.1.0",
     "@capacitor/share": "^7.0.0",
+    "@capgo/capacitor-native-biometric": "^7.1.13",
     "@supabase/supabase-js": "^2.45.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/qrcode": "^1.5.6",
