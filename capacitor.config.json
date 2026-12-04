@@ -1,0 +1,9 @@
+{
+  "appId": "com.sabdaduta.portalslo",
+  "appName": "Portal SLO",
+  "webDir": "dist",
+  "backgroundColor": "#0B1221",
+  "android": {
+    "allowMixedContent": false
+  }
+}
