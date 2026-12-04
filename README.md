@@ -28,7 +28,3 @@ npm test             # Vitest (unit test fungsi kritis di src/utils/__tests__)
 
 Cakupan awal: `portalUtils.ts` — perhitungan harga/PPN, status & penguncian sertifikat,
 Surat Tugas/Jalan/JSA, sinkronisasi JO/SO ↔ Proyek, evaluasi kelayakan, dan alur kerja.
-
-## Migrasi ke Supabase
-Server sedang dipindah bertahap dari Google Apps Script ke Supabase. Lihat `MIGRASI_SUPABASE.md` (rencana, langkah, rollback)
-dan `.env.example` (saklar `VITE_AUTH_BACKEND` / `VITE_FILES_BACKEND` / `VITE_DB_BACKEND`). Setelah menarik versi ini jalankan `bun install` / `npm install`.
