@@ -1702,7 +1702,7 @@ export default function App() {
   const docProject = db.proj.find((x) => x.id === selectedProjectId) || linkedStProject || null;
 
   return (
-    <div className="min-h-screen w-full bg-[#0B1221] flex flex-col lg:flex-row font-sans">
+    <div className="min-h-dvh w-full bg-[#0B1221] flex flex-col lg:flex-row font-sans">
       {/* Mobile top bar */}
       <header className="no-print lg:hidden sticky top-0 z-20 flex items-center justify-between px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] bg-[#0B1221] text-white border-b border-white/10">
         <button
@@ -1749,7 +1749,7 @@ export default function App() {
         id="menu-utama"
         className={`no-print fixed inset-y-0 left-0 z-40 flex flex-col w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-[#0B1221] text-white px-4 py-6 justify-between border-r border-white/10 transition-[transform,visibility] duration-200 ease-out ${
           mobileMenuOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'
-        } lg:static lg:z-auto lg:translate-x-0 lg:visible lg:w-64 xl:w-68 lg:max-w-none lg:shrink-0 lg:border-r-0 lg:sticky lg:top-0 lg:h-screen lg:self-start`}
+        } lg:static lg:z-auto lg:translate-x-0 lg:visible lg:w-64 xl:w-68 lg:max-w-none lg:shrink-0 lg:border-r-0 lg:sticky lg:top-0 lg:h-dvh lg:self-start`}
       >
         <div>
           {/* Tombol tutup laci (hanya di HP) */}
@@ -1951,7 +1951,7 @@ export default function App() {
       )}
 
       {/* Main Light Workspace Canvas */}
-      <main className={`${isDocEditor ? 'no-print ' : ''}flex-1 bg-[#F8FAFC] lg:rounded-tl-[28px] min-h-screen flex flex-col overflow-x-hidden ${isDocEditor ? '' : 'pb-[calc(3.5rem+env(safe-area-inset-bottom))]'} lg:pb-0`}>
+      <main className={`${isDocEditor ? 'no-print ' : ''}flex-1 bg-[#F8FAFC] lg:rounded-tl-[28px] min-h-dvh flex flex-col overflow-x-hidden ${isDocEditor ? '' : 'pb-[calc(3.5rem+env(safe-area-inset-bottom))]'} lg:pb-0`}>
         {/* Crisp Top Bar */}
         <header className="no-print bg-white border-b border-slate-200/80 lg:rounded-tl-[28px] px-5 md:px-7 py-4 flex flex-wrap items-center justify-between gap-4">
           <div>

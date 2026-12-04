@@ -15,7 +15,7 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {error:
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div style={{minHeight: '100vh', background: '#0B1221', color: '#fff', padding: 24, fontFamily: 'sans-serif'}}>
+      <div style={{minHeight: '100dvh', background: '#0B1221', color: '#fff', padding: 24, fontFamily: 'sans-serif'}}>
         <h2 style={{fontSize: 18, fontWeight: 700}}>Terjadi kesalahan pada tampilan</h2>
         <p style={{opacity: 0.8, margin: '8px 0 16px'}}>{String(this.state.error.message || this.state.error)}</p>
         <button

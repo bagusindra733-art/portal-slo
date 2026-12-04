@@ -28,6 +28,8 @@
 @layer base {
   body {
     font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+    /* Geser ke bawah di paling atas tidak memuat ulang halaman (form yang sedang diisi tidak hilang). */
+    overscroll-behavior-y: contain;
   }
 
   h1, h2, h3, .font-display {
@@ -65,6 +67,14 @@
     min-height: 44px;
     display: inline-flex;
     align-items: center;
+  }
+}
+
+/* iPhone memperbesar layar sendiri saat input berfont di bawah 16px disentuh dan tidak kembali.
+   Di layar sentuh, isian form dipaksa 16px (tidak berlaku di kertas A4 dan di tombol/centang). */
+@media (pointer: coarse) {
+  :where(select, textarea, input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], [type="hidden"], [type="button"], [type="submit"], [type="reset"], [type="image"])):not(.a4-paper *) {
+    font-size: 16px;
   }
 }
 
