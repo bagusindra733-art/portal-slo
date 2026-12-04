@@ -29,10 +29,6 @@ jobs:
       - name: Build web
         run: npm run build
         env:
-          VITE_LOGIN_API_URL: ${{ secrets.VITE_LOGIN_API_URL }}
-          VITE_AUTH_BACKEND: ${{ secrets.VITE_AUTH_BACKEND }}
-          VITE_FILES_BACKEND: ${{ secrets.VITE_FILES_BACKEND }}
-          VITE_DB_BACKEND: ${{ secrets.VITE_DB_BACKEND }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_IDLE_MINUTES: ${{ secrets.VITE_IDLE_MINUTES }}
