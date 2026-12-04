@@ -3,6 +3,10 @@
   "appName": "Portal SLO",
   "webDir": "dist",
   "backgroundColor": "#0B1221",
+  "server": {
+    "url": "https://portal-sloo.vercel.app",
+    "cleartext": false
+  },
   "android": {
     "allowMixedContent": false
   }
