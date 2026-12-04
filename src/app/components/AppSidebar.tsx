@@ -1,0 +1,200 @@
+import { Fragment } from 'react';
+import { Trophy, X, KeyRound, LogOut } from 'lucide-react';
+import { ROLE_LABELS, type Role, type UserSession } from '../../types/portal';
+import { Avatar } from '../../components/Avatar';
+import { isNavItemActive, type ActiveTab, type NavItem } from '../navConfig';
+
+type FooterTab = { id: ActiveTab; label: string; icon: NavItem['icon'] };
+
+export function AppSidebar({
+  mobileMenuOpen,
+  navItems,
+  footerTabs,
+  activeTab,
+  session,
+  role,
+  onCloseMenu,
+  onGoHome,
+  onNavigate,
+  onOpenFoto,
+  onOpenChangePw,
+  onLogout,
+}: {
+  mobileMenuOpen: boolean;
+  navItems: NavItem[];
+  footerTabs: FooterTab[];
+  activeTab: ActiveTab;
+  session: UserSession;
+  role: Role;
+  onCloseMenu: () => void;
+  onGoHome: () => void;
+  onNavigate: (tab: string) => void;
+  onOpenFoto: () => void;
+  onOpenChangePw: () => void;
+  onLogout: () => void;
+}) {
+  return (
+    <>
+      {mobileMenuOpen && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Tutup menu"
+          onClick={() => onCloseMenu()}
+          className="no-print lg:hidden fixed inset-0 z-30 bg-black/55 cursor-default"
+        />
+      )}
+      <aside
+        id="menu-utama"
+        className={`no-print fixed inset-y-0 left-0 z-40 flex flex-col w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-[#0B1221] text-white px-4 py-6 justify-between border-r border-white/10 transition-[transform,visibility] duration-200 ease-out ${
+          mobileMenuOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'
+        } lg:static lg:z-auto lg:translate-x-0 lg:visible lg:w-64 xl:w-68 lg:max-w-none lg:shrink-0 lg:border-r-0 lg:sticky lg:top-0 lg:h-dvh lg:self-start`}
+      >
+        <div>
+          {/* Tombol tutup laci (hanya di HP) */}
+          <div className="lg:hidden flex items-center justify-between mb-5 px-1">
+            <span className="font-display font-extrabold text-sm tracking-tight">Menu</span>
+            <button
+              type="button"
+              onClick={() => onCloseMenu()}
+              aria-label="Tutup menu"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-white/10 hover:bg-white/15"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Brand Header */}
+          <button
+            type="button"
+            onClick={onGoHome}
+            aria-label="Ke halaman utama"
+            className="hidden lg:flex items-center gap-3 px-2 mb-7 text-left cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-xl bg-yellow-400 flex items-center justify-center shadow-lg shadow-yellow-400/20 shrink-0">
+              <span className="font-display font-extrabold text-lg text-[#0F1E3D]">S</span>
+            </div>
+            <div className="min-w-0">
+              <div className="font-display font-extrabold text-base tracking-tight text-white leading-tight">
+                PORTAL SLO
+              </div>
+              <div className="text-xs font-bold text-yellow-300 tracking-wide uppercase truncate">
+                PT. SABDA DUTA PARAMITHA
+              </div>
+            </div>
+          </button>
+
+          {/* Primary Navigation */}
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = isNavItemActive(item, activeTab);
+              return (
+                <Fragment key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(item.id)}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                    isActive
+                      ? 'bg-yellow-400 text-[#0F1E3D] shadow-lg shadow-yellow-400/20 font-semibold'
+                      : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <span className="flex items-center gap-3 truncate">
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#0F1E3D]' : 'text-slate-400'}`} />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {typeof item.badge === 'number' && item.badge > 0 && (
+                    <span
+                      className={`text-xs font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                        item.id === 'peringatan'
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
+                          : isActive
+                          ? 'bg-[#0F1E3D]/15 text-[#0F1E3D]'
+                          : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+                </Fragment>
+              );
+            })}
+
+            
+          </nav>
+        </div>
+
+        {/* Bottom Quote / Mission Card & User Session Footer */}
+        <div className="mt-6 space-y-3">
+          <div className="hidden [@media(min-height:860px)]:block rounded-2xl bg-[#111C33] border border-white/10 p-4 text-center">
+            <div className="w-9 h-9 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mx-auto mb-2.5">
+              <Trophy className="w-4 h-4 text-amber-400" />
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed font-medium">
+              “Keselamatan kerja &amp; akurasi uji kelaikan operasi adalah fondasi keandalan sistem kelistrikan nasional.”
+            </p>
+          </div>
+
+          <div role="toolbar" aria-label="Pengaturan" className="flex items-center gap-1 rounded-xl bg-white/[0.04] border border-white/10 p-1">
+            {footerTabs.map((t) => {
+              const FIcon = t.icon;
+              const on = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  title={t.label}
+                  aria-label={t.label}
+                  onClick={() => onNavigate(t.id)}
+                  className={`flex-1 h-9 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                    on ? 'bg-yellow-400 text-[#0F1E3D]' : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <FIcon className="w-4 h-4" />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2.5 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenFoto()}
+              title="Ubah foto profil"
+              aria-label="Ubah foto profil"
+              className="shrink-0 rounded-full ring-2 ring-white/20 hover:ring-white/50 transition-shadow cursor-pointer"
+            >
+              <Avatar nama={session.name} fotoUrl={session.photoURL} className="w-9 h-9" teksClassName="text-xs" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-white truncate">{session.name}</div>
+              <div className="text-xs text-slate-400 truncate">
+                {ROLE_LABELS[role]}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenChangePw()}
+              title="Ganti Password"
+              aria-label="Ganti password"
+              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+            >
+              <KeyRound className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Keluar / Ganti Akun"
+              aria-label="Keluar atau ganti akun"
+              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
