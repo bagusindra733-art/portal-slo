@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Copy, KeyRound, Pencil, Plus, RefreshCw, UserCheck, UserX, X } from 'lucide-react';
+import { Copy, KeyRound, Pencil, Plus, RefreshCw, Trash2, UserCheck, UserX, X } from 'lucide-react';
 import {
   ManagedAccount,
+  deleteAccount,
   listAccounts,
   resetAccountPassword,
   saveAccount,
@@ -18,7 +19,7 @@ const ROLE_OPTIONS: { value: ManagedAccount['role']; label: string }[] = [
 const ROLE_LABEL = Object.fromEntries(ROLE_OPTIONS.map((r) => [r.value, r.label])) as Record<string, string>;
 
 const INPUT =
-  'w-full h-9 rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-xs text-slate-800 focus:bg-white focus:border-blue-500 outline-none';
+  'w-full h-10 sm:h-9 rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-sm sm:text-xs text-slate-800 focus:bg-white focus:border-blue-500 outline-none';
 
 interface Props {
   inspectors: { id: string; nama: string }[];
@@ -47,6 +48,7 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<{ draft: Draft; isNew: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState<ManagedAccount | null>(null);
   const [revealed, setRevealed] = useState<{ username: string; password: string } | null>(null);
 
   const load = async () => {
@@ -122,30 +124,45 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
     }
   };
 
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setBusy(true);
+    try {
+      await deleteAccount(deleting.username);
+      onToast(`Akun "${deleting.username}" dihapus`);
+      setDeleting(null);
+      await load();
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : 'Gagal menghapus akun');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const set = (patch: Partial<Draft>) => setEditing((cur) => (cur ? { ...cur, draft: { ...cur.draft, ...patch } } : cur));
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Cari username, nama, atau peran…"
-          className={`${INPUT} max-w-xs`}
+          className={`${INPUT} sm:max-w-xs`}
         />
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3 h-10 sm:h-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Muat ulang
           </button>
           <button
             type="button"
             onClick={() => setEditing({ draft: emptyDraft(), isNew: true })}
-            className="inline-flex items-center gap-1.5 px-4 h-9 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-4 h-10 sm:h-9 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" /> Tambah Akun
           </button>
@@ -187,14 +204,18 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
             {filtered.map((a) => (
               <tr key={a.username} className={a.aktif ? '' : 'bg-slate-50/70 text-slate-500'}>
                 <td className="py-3 px-4 font-mono">
-                  {a.username}
-                  {a.username === currentUsername && (
-                    <span className="ml-2 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-semibold">Anda</span>
-                  )}
+                  <div className="min-w-0 break-all">
+                    {a.username}
+                    {a.username === currentUsername && (
+                      <span className="ml-2 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-semibold font-sans">Anda</span>
+                    )}
+                  </div>
                 </td>
                 <td data-label="Nama" className="py-3 px-4">
-                  <div className="font-semibold text-slate-800">{a.nama}</div>
-                  <div className="text-xs text-slate-500">{a.email || '-'}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-slate-800 break-words">{a.nama}</div>
+                    <div className="text-xs text-slate-500 break-all">{a.email || '-'}</div>
+                  </div>
                 </td>
                 <td data-label="Peran" className="py-3 px-4">{ROLE_LABEL[a.role] || a.role}</td>
                 <td data-label="Status" className="py-3 px-4">
@@ -209,12 +230,12 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
                   </span>
                 </td>
                 <td className="py-3 px-4">
-                  <div className="flex items-center justify-end gap-1.5">
+                  <div className="flex flex-wrap items-center md:justify-end gap-2 md:gap-1.5 pt-1 md:pt-0 w-full">
                     <button
                       type="button"
                       title="Ubah"
                       onClick={() => setEditing({ draft: { ...a, password: '' }, isNew: false })}
-                      className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
+                      className="p-2.5 md:p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -222,7 +243,7 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
                       type="button"
                       title="Reset password"
                       onClick={() => void reset(a)}
-                      className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
+                      className="p-2.5 md:p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
                     </button>
@@ -231,9 +252,20 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
                         type="button"
                         title={a.aktif ? 'Nonaktifkan' : 'Aktifkan'}
                         onClick={() => void toggleActive(a)}
-                        className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
+                        className="p-2.5 md:p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
                       >
                         {a.aktif ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
+                      </button>
+                    )}
+                    {a.username !== currentUsername && (
+                      <button
+                        type="button"
+                        title="Hapus akun"
+                        aria-label={`Hapus akun ${a.username}`}
+                        onClick={() => setDeleting(a)}
+                        className="p-2.5 md:p-2 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
@@ -245,7 +277,7 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
       </div>
 
       <p className="text-xs text-slate-500">
-        Akun dinonaktifkan tidak bisa login dan sesinya langsung berakhir. Akun tidak dihapus agar riwayat tetap utuh.
+        Akun nonaktif tidak bisa login dan sesinya langsung berakhir (data tetap utuh, bisa diaktifkan lagi). Hapus akun bersifat permanen; bila ragu, pilih Nonaktifkan.
       </p>
 
       {editing && (
@@ -343,7 +375,7 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="px-4 h-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                className="px-4 h-10 sm:h-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
               >
                 Batal
               </button>
@@ -351,9 +383,40 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
                 type="button"
                 disabled={busy}
                 onClick={() => void submit()}
-                className="px-4 h-9 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
+                className="px-4 h-10 sm:h-9 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
               >
                 {busy ? 'Menyimpan…' : 'Simpan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white shadow-xl p-5 space-y-3">
+            <h3 className="font-display text-base font-bold text-slate-900">Hapus Akun?</h3>
+            <p className="text-sm sm:text-xs text-slate-600">
+              Akun <b className="font-mono break-all">{deleting.username}</b> ({deleting.nama}) akan dihapus permanen dan
+              tidak bisa login lagi. Tindakan ini tidak bisa dibatalkan. Bila hanya ingin menghentikan akses sementara,
+              gunakan <b>Nonaktifkan</b>.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDeleting(null)}
+                className="px-4 h-10 sm:h-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void confirmDelete()}
+                className="px-4 h-10 sm:h-9 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
+              >
+                {busy ? 'Menghapus…' : 'Ya, Hapus'}
               </button>
             </div>
           </div>
