@@ -1,6 +1,7 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import OfflineBanner from './components/OfflineBanner';
 import './index.css';
 
 /** Mencegah layar kosong total: bila ada error tampilan, tampilkan pesan & tombol muat ulang. */
@@ -32,5 +33,6 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {error:
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <App />
+    <OfflineBanner />
   </ErrorBoundary>
 );
