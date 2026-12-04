@@ -3,7 +3,10 @@ name: Build APK Android
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    branches:
+      - main
+    tags:
+      - 'v*'
 
 jobs:
   apk:
