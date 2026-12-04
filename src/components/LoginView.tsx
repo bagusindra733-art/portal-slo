@@ -24,9 +24,16 @@ function salamWaktu(date = new Date()): string {
 const LOGIN_ART = `${import.meta.env.BASE_URL}assets/login-gardu.webp`;
 
 const fieldWrap =
-  'flex items-center gap-2.5 h-11 rounded-lg border border-slate-300 bg-white px-3.5 text-slate-800 transition focus-within:border-[#1E3A8A] focus-within:ring-4 focus-within:ring-[#1E3A8A]/15';
+  'flex items-center gap-2.5 h-12 rounded-lg sm:h-11 border border-slate-300 bg-white px-3.5 text-slate-800 transition focus-within:border-[#1E3A8A] focus-within:ring-4 focus-within:ring-[#1E3A8A]/15';
 const fieldInput =
-  'flex-1 min-w-0 bg-transparent text-sm text-slate-900 placeholder-slate-500 outline-none';
+  'flex-1 min-w-0 bg-transparent text-base text-slate-900 placeholder-slate-500 outline-none sm:text-sm';
+
+/** Keyboard HP menutupi bagian bawah layar: geser kolom yang sedang diisi ke tengah. */
+function scrollKeLayar(e: React.FocusEvent<HTMLElement>) {
+  const el = e.currentTarget;
+  if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
+  window.setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+}
 
 export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
   const [username, setUsername] = useState('');
@@ -96,11 +103,11 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
           width={848}
           height={1264}
           fetchPriority="high"
-          className="h-56 w-full object-cover object-[50%_35%] sm:h-72 lg:absolute lg:inset-0 lg:h-full"
+          className="h-[calc(clamp(10rem,28dvh,16rem)+env(safe-area-inset-top))] w-full object-cover object-[50%_35%] sm:h-[clamp(14rem,30dvh,20rem)] lg:absolute lg:inset-0 lg:h-full"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0F1E3D]/80 via-[#0F1E3D]/10 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0F1E3D]/80 via-[#0F1E3D]/10 to-transparent before:absolute before:inset-x-0 before:top-0 before:h-16 before:bg-gradient-to-b before:from-black/35 before:to-transparent before:content-[''] lg:before:hidden"
         />
         <div className="absolute inset-x-0 bottom-0 hidden p-10 text-white lg:block xl:p-14">
           <h2 className="font-login text-4xl font-extrabold leading-[1.1] tracking-[-0.02em] xl:text-[2.75rem]">
@@ -160,6 +167,7 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
                     name="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
+                  onFocus={scrollKeLayar}
                     placeholder="Masukkan username"
                     autoComplete="username"
                     autoCapitalize="none"
@@ -180,6 +188,7 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
                     name="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                  onFocus={scrollKeLayar}
                     onKeyUp={(e) => setCapsOn(e.getModifierState('CapsLock'))}
                     onBlur={() => setCapsOn(false)}
                     placeholder="Masukkan password"
@@ -192,7 +201,7 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
                     onClick={() => setShowPass((v) => !v)}
                     aria-label={showPass ? 'Sembunyikan password' : 'Tampilkan password'}
                     aria-pressed={showPass}
-                    className="shrink-0 cursor-pointer text-slate-500 hover:text-slate-700"
+                    className="-mr-2 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center text-slate-500 hover:text-slate-700"
                   >
                     {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -205,12 +214,12 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
               </div>
 
               <div className="flex items-center justify-between text-sm">
-                <label className="flex cursor-pointer select-none items-center gap-2 text-slate-700">
+                <label className="flex min-h-11 cursor-pointer select-none items-center gap-2 text-slate-700">
                   <input
                     type="checkbox"
                     checked={remember}
                     onChange={(e) => setRemember(e.target.checked)}
-                    className="h-4 w-4 accent-[#1E3A8A]"
+                    className="h-5 w-5 accent-[#1E3A8A] sm:h-4 sm:w-4"
                   />
                   Ingat saya
                 </label>
@@ -220,7 +229,7 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
                     setError(null);
                     setInfo('Untuk reset password, hubungi Admin Teknis PT. Sabda Duta Paramitha.');
                   }}
-                  className="cursor-pointer font-semibold text-[#1E3A8A] hover:underline"
+                  className="min-h-11 cursor-pointer px-1 font-semibold text-[#1E3A8A] hover:underline"
                 >
                   Lupa password?
                 </button>
@@ -229,7 +238,7 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
               <button
                 type="submit"
                 disabled={busy}
-                className="flex h-11 w-full cursor-pointer items-center justify-center rounded-lg bg-[#1E3A8A] text-sm font-bold text-white shadow-[0_2px_0_0_#0F1E3D] transition hover:bg-[#1B3478] active:translate-y-px active:shadow-none disabled:opacity-60"
+                className="flex h-12 w-full cursor-pointer items-center justify-center rounded-lg bg-[#1E3A8A] sm:h-11 text-sm font-bold text-white shadow-[0_2px_0_0_#0F1E3D] transition hover:bg-[#1B3478] active:translate-y-px active:shadow-none disabled:opacity-60"
               >
                 {busy ? 'Memeriksa…' : 'Masuk'}
               </button>
