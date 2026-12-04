@@ -28,6 +28,7 @@ Setiap mengubah kode web, ulangi `npm run android:sync`.
 - Unduh PDF / CSV / foto tag: di aplikasi dibuka lewat menu Bagikan (simpan ke Files, Drive, WhatsApp), karena unduhan browser tidak jalan di WebView.
 - Pratinjau berkas Personel & Sertifikat: tidak memakai tab baru di aplikasi.
 - Izin kamera dan lokasi ditambahkan otomatis (dipakai CameraModal).
+- Login sidik jari (hanya di APK): setelah login password, aplikasi menawarkan sidik jari. Username + password disimpan terenkripsi di Android Keystore (plugin `@capgo/capacitor-native-biometric`), dibuka hanya setelah sidik jari lolos. Satu akun per HP. Bila password diganti, data tersimpan otomatis dihapus dan pengguna diminta login password lagi. Website tidak terpengaruh.
 
 ## Catatan
 - APK ini mode debug: cukup untuk dipasang internal. Untuk Play Store perlu build release bertanda tangan (`.aab`).
