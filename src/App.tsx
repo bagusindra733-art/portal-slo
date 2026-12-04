@@ -306,7 +306,7 @@ function PenjualanBar({
 }
 
 /** Peran yang boleh membuka editor ST, JSA & Surat Jalan (langkah alur di Daftar Pekerjaan). */
-/** Peran yang boleh mengubah rekap JO/SO di server (harus sama dengan DB_SECTION_ROLES.joSoRecords di Code.gs). */
+/** Peran yang boleh mengubah rekap JO/SO di server (harus sama dengan aturan joSoRecords di supabase/functions/_shared/rbac.ts). */
 const JOSO_WRITER_ROLES: UserSession['role'][] = ['teknis', 'sales', 'direktur'];
 
 const DOC_EDITOR_ROLES: UserSession['role'][] = ['direktur', 'pjt', 'inspektor'];
@@ -572,7 +572,7 @@ export default function App() {
   const alerts = useMemo(() => computeAlerts(db.insp, db.tools), [db.insp, db.tools]);
 
   const handlePortalLogin = (loginSession: UserSession) => {
-    // Foto dari server (Supabase); bila tidak ada, foto yang tersimpan di browser ini (mode Google Sheet).
+    // Foto dari server (Supabase); bila tidak ada, foto cadangan yang tersimpan di browser ini.
     const photoURL = loginSession.photoURL || bacaFotoLokal(loginSession.username) || undefined;
     const newSession: UserSession = photoURL ? { ...loginSession, photoURL } : loginSession;
     try {
@@ -870,7 +870,7 @@ export default function App() {
   const handleUpdateProject = (updated: Project) => {
     setDb((prev) => {
       // Server hanya mengizinkan Admin, Sales & Direktur mengubah rekap JO/SO (lihat DB_SECTION_ROLES
-      // di Code.gs). Peran lain (PJT, Tenaga Teknik) hanya memperbarui proyek, kalau tidak server menolak.
+      // di supabase/functions/_shared/rbac.ts). Peran lain (PJT, Tenaga Teknik) hanya memperbarui proyek, kalau tidak server menolak.
       if (!JOSO_WRITER_ROLES.includes(prev.role)) {
         return {
           ...prev,
@@ -881,7 +881,7 @@ export default function App() {
         (r) => r.id === updated.joSoId || r.projectId === updated.id
       );
       if (!existingJoSo) {
-        // Direktur tidak berhak mengisi `joSoId` pada proyek (Code.gs PROJ_FIELDS). Untuk proyek lama tanpa
+        // Direktur tidak berhak mengisi `joSoId` pada proyek (rbac.ts). Untuk proyek lama tanpa
         // Sales Order, cukup perbarui proyeknya; rekap JO/SO dibuat oleh Admin/Marketing.
         if (prev.role === 'direktur') {
           return { ...prev, proj: prev.proj.map((p) => (p.id === updated.id ? updated : p)) };
@@ -1052,7 +1052,7 @@ export default function App() {
       const pid = prev.suratTugas.projectId;
       const proj = prev.proj.find((x) => x.id === pid);
       if (!proj || !proj.team) return prev;
-      // Server hanya mengizinkan Leader proyek mengubah `team` (lihat checkProj_ di Code.gs). Anggota tim biasa
+      // Server hanya mengizinkan Leader proyek mengubah `team` (lihat rbac.ts). Anggota tim biasa
       // tetap bisa menyimpan dokumen, tetapi penyelarasan tim & alat dilewati agar penyimpanan tidak ditolak.
       if (prev.role === 'inspektor' && session?.inspectorId !== proj.team.lead) return prev;
       const names = prev.suratTugas.tenagaTeknik;
