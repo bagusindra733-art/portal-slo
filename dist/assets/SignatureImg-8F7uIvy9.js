@@ -1,0 +1,1 @@
+import{Mn as e,u as t}from"./index-iEvy3mFn.js";e();var n=t();function r({src:e,alt:t=`TTD`,w:r=92,h:i=38}){return(0,n.jsx)(`div`,{style:{width:r,height:i,margin:`2px auto`,display:`flex`,alignItems:`center`,justifyContent:`center`},children:e?(0,n.jsx)(`img`,{src:e,alt:t,style:{maxWidth:`100%`,maxHeight:`100%`,objectFit:`contain`,display:`block`}}):null})}export{r as t};
