@@ -1,0 +1,303 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Clock, Loader2, LogIn, LogOut, MapPin, Navigation } from 'lucide-react';
+import {
+  ABSENSI_TERSEDIA,
+  absenMasuk,
+  absenPulang,
+  getAbsensiSaya,
+  getInfoHariIni,
+  getPengaturanAbsensi,
+  getWajibAbsenSaya,
+} from '../services/absensiApi';
+import {
+  LABEL_IZIN,
+  PENGATURAN_AWAL,
+  jamDari,
+  jamLive,
+  jarakMeter,
+  selisihMenit,
+  statusHariIni,
+  tanggalZona,
+  teksJarak,
+  teksSelisih,
+  type AbsensiPengaturan,
+  type AbsensiRow,
+  type JenisIzin,
+} from '../utils/absensiUtils';
+
+interface Props {
+  onToast?: (msg: string) => void;
+}
+
+interface Posisi {
+  lat: number;
+  lng: number;
+  akurasi: number;
+}
+
+/** Ambil posisi GPS sekali. Galat diterjemahkan ke pesan yang bisa ditindaklanjuti pengguna. */
+function ambilPosisi(): Promise<Posisi> {
+  return new Promise((resolve, reject) => {
+    if (!('geolocation' in navigator)) {
+      reject(new Error('Perangkat ini tidak mendukung lokasi (GPS).'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy }),
+      (e) => {
+        if (e.code === e.PERMISSION_DENIED) {
+          reject(new Error('Izin lokasi ditolak. Aktifkan izin lokasi untuk portal ini di pengaturan browser/HP, lalu coba lagi.'));
+        } else if (e.code === e.TIMEOUT) {
+          reject(new Error('Lokasi belum didapat. Pindah ke area terbuka atau dekat jendela, lalu coba lagi.'));
+        } else {
+          reject(new Error('Lokasi tidak tersedia. Pastikan GPS aktif.'));
+        }
+      },
+      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 }
+    );
+  });
+}
+
+/** Kartu absensi di Overview: jam live, status hari ini, tombol Absen Masuk / Pulang. */
+export function AbsensiCard({ onToast }: Props) {
+  const [now, setNow] = useState(() => new Date());
+  const [set, setSet] = useState<AbsensiPengaturan>(PENGATURAN_AWAL);
+  const [row, setRow] = useState<AbsensiRow | null>(null);
+  const [loading, setLoading] = useState(ABSENSI_TERSEDIA);
+  const [wajib, setWajib] = useState(true);
+  const [info, setInfo] = useState<{ libur: string | null; izin: { jenis: JenisIzin; keterangan: string } | null }>({ libur: null, izin: null });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lokasi, setLokasi] = useState<{ jarak: number; akurasi: number } | null>(null);
+  const tanggalMuat = useRef<string>('');
+
+  // Jam digital: tiap detik.
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const tanggal = tanggalZona(now, set.zona);
+
+  const muat = useCallback(async (tgl: string) => {
+    if (!ABSENSI_TERSEDIA) return;
+    setError(null);
+    try {
+      const [p, r, w, inf] = await Promise.all([getPengaturanAbsensi(), getAbsensiSaya(tgl), getWajibAbsenSaya(), getInfoHariIni(tgl)]);
+      setWajib(w);
+      setInfo(inf);
+      setSet(p);
+      setRow(r);
+      tanggalMuat.current = tgl;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memuat absensi.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Muat saat pertama tampil dan setiap pergantian tanggal (lewat tengah malam).
+  useEffect(() => {
+    if (tanggalMuat.current !== tanggal) {
+      if (tanggalMuat.current !== '') setRow(null);
+      void muat(tanggal);
+    }
+  }, [tanggal, muat]);
+
+  const status = statusHariIni(row);
+  const jam = jamLive(now, set.zona);
+  const jamMenit = jam.slice(0, 5);
+  const kantorBelumDiatur = set.lat === null || set.lng === null;
+
+  const catat = async (jenis: 'masuk' | 'pulang') => {
+    setBusy(true);
+    setError(null);
+    try {
+      const pos = await ambilPosisi();
+      if (!kantorBelumDiatur) {
+        setLokasi({ jarak: jarakMeter(pos.lat, pos.lng, set.lat as number, set.lng as number), akurasi: pos.akurasi });
+      }
+      const hasil = jenis === 'masuk' ? await absenMasuk(pos.lat, pos.lng, pos.akurasi) : await absenPulang(pos.lat, pos.lng, pos.akurasi);
+      setRow(hasil);
+      onToast?.(jenis === 'masuk' ? 'Absen masuk tercatat.' : 'Absen pulang tercatat. Terima kasih atas kerja kerasnya.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Absen gagal. Coba lagi.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cekJarak = async () => {
+    if (kantorBelumDiatur) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const pos = await ambilPosisi();
+      setLokasi({ jarak: jarakMeter(pos.lat, pos.lng, set.lat as number, set.lng as number), akurasi: pos.akurasi });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal membaca lokasi.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const diLuarRadius = lokasi !== null && lokasi.jarak > set.radiusM;
+
+  // Teks bantu di bawah jam.
+  let bantu = '';
+  if (status === 'belum') {
+    const sel = selisihMenit(jamMenit, set.jamMasuk);
+    bantu = sel >= 0 ? `Jam masuk ${set.jamMasuk} · ${sel === 0 ? 'tepat sekarang' : `${teksSelisih(sel)} lagi`}` : `Lewat jam masuk ${teksSelisih(-sel)} · akan tercatat terlambat`;
+  } else if (status === 'bekerja') {
+    const sel = selisihMenit(jamMenit, set.jamPulang);
+    bantu = sel > 0 ? `Jam pulang ${set.jamPulang} · ${teksSelisih(sel)} lagi` : `Sudah lewat jam pulang ${set.jamPulang}`;
+  } else {
+    bantu = 'Absensi hari ini lengkap';
+  }
+
+  // Akun yang dikecualikan (mis. Direktur) tidak melihat kartu absensi sama sekali.
+  if (ABSENSI_TERSEDIA && !loading && !wajib) return null;
+
+  return (
+    <section
+      aria-label="Absensi kerja"
+      className="relative overflow-hidden rounded-2xl bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,30,61,0.05),0_12px_28px_-14px_rgba(15,30,61,0.18)]"
+    >
+      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-[#0F1E3D] to-[#172F63]" />
+
+      <div className="relative flex flex-col lg:flex-row lg:items-stretch gap-5 p-5 pl-6 sm:p-6 sm:pl-8">
+        {/* Jam live */}
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0F1E3D] px-2.5 py-1 text-xs font-bold text-yellow-300">
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              Absensi Kerja
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+              Masuk {set.jamMasuk} · Pulang {set.jamPulang}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+              <MapPin className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+              Radius {set.radiusM} m
+            </span>
+          </div>
+
+          {(info.libur || info.izin) && (
+            <p className="mt-3 inline-flex items-center gap-2 rounded-lg bg-sky-50 border border-sky-200 px-3 py-1.5 text-xs font-semibold text-sky-800">
+              {info.libur ? `Hari libur: ${info.libur}` : `Hari ini tercatat ${LABEL_IZIN[info.izin!.jenis].toLowerCase()}${info.izin!.keterangan ? ` (${info.izin!.keterangan})` : ''}`}
+              <span className="font-normal text-sky-700">· tetap bisa absen bila Anda bekerja</span>
+            </p>
+          )}
+
+          <p
+            className="mt-3 font-display font-extrabold tabular-nums tracking-tight text-[#0F1E3D] text-4xl sm:text-5xl leading-none"
+            aria-live="off"
+            title="Waktu server mengikuti zona WITA"
+          >
+            {jam}
+            <span className="ml-2 align-top text-xs font-bold text-slate-400">WITA</span>
+          </p>
+          <p className="mt-2 text-sm text-slate-500">{bantu}</p>
+
+          {/* Status hari ini */}
+          <div className="mt-4 grid grid-cols-2 gap-3 max-w-md">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Masuk</p>
+              <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-[#0F1E3D]">{jamDari(row?.masukAt, set.zona)}</p>
+              {row?.masukAt && (
+                <p className={`text-[11px] font-semibold ${row.terlambatMenit > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                  {row.terlambatMenit > 0 ? `Terlambat ${teksSelisih(row.terlambatMenit)}` : 'Tepat waktu'}
+                </p>
+              )}
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pulang</p>
+              <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-[#0F1E3D]">{jamDari(row?.pulangAt, set.zona)}</p>
+              {row?.pulangAt && (
+                <p className={`text-[11px] font-semibold ${row.pulangCepatMenit > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                  {row.pulangCepatMenit > 0 ? `Lebih awal ${teksSelisih(row.pulangCepatMenit)}` : 'Sesuai jam'}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Aksi */}
+        <div className="lg:w-72 shrink-0 flex flex-col justify-center gap-2.5">
+          {!ABSENSI_TERSEDIA ? (
+            <p className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 leading-relaxed">
+              Absensi memakai database Supabase. Aktifkan <b>VITE_AUTH_BACKEND=supabase</b> dan jalankan migrasi <b>0006_absensi.sql</b>.
+            </p>
+          ) : loading ? (
+            <div className="flex items-center justify-center gap-2 text-sm text-slate-500 py-4">
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Memuat absensi…
+            </div>
+          ) : (
+            <>
+              {status === 'belum' && (
+                <button
+                  type="button"
+                  onClick={() => void catat('masuk')}
+                  disabled={busy || kantorBelumDiatur}
+                  className="sentuh-kecil inline-flex items-center justify-center gap-2 h-12 rounded-xl bg-[#0F1E3D] text-yellow-300 font-bold text-sm shadow-md hover:bg-[#172F63] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <LogIn className="w-4 h-4" aria-hidden="true" />}
+                  {busy ? 'Membaca lokasi…' : 'Absen Masuk'}
+                </button>
+              )}
+              {status === 'bekerja' && (
+                <button
+                  type="button"
+                  onClick={() => void catat('pulang')}
+                  disabled={busy || kantorBelumDiatur}
+                  className="sentuh-kecil inline-flex items-center justify-center gap-2 h-12 rounded-xl bg-yellow-400 text-[#0F1E3D] font-bold text-sm shadow-md hover:bg-yellow-300 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <LogOut className="w-4 h-4" aria-hidden="true" />}
+                  {busy ? 'Membaca lokasi…' : 'Absen Pulang'}
+                </button>
+              )}
+              {status === 'selesai' && (
+                <div className="inline-flex items-center justify-center gap-2 h-12 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-sm">
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Absensi hari ini selesai
+                </div>
+              )}
+
+              {status !== 'selesai' && !kantorBelumDiatur && (
+                <button
+                  type="button"
+                  onClick={() => void cekJarak()}
+                  disabled={busy}
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-60 cursor-pointer"
+                >
+                  <Navigation className="w-3.5 h-3.5" aria-hidden="true" /> Cek jarak saya ke kantor
+                </button>
+              )}
+
+              {lokasi && status !== 'selesai' && (
+                <p className={`text-center text-xs font-semibold ${diLuarRadius ? 'text-red-600' : 'text-emerald-600'}`}>
+                  {diLuarRadius
+                    ? `Di luar radius: ${teksJarak(lokasi.jarak)} dari kantor (maks ${set.radiusM} m)`
+                    : `Di dalam radius: ${teksJarak(lokasi.jarak)} dari kantor`}
+                  <span className="block font-normal text-slate-400">akurasi GPS ±{Math.round(lokasi.akurasi)} m</span>
+                </p>
+              )}
+
+              {kantorBelumDiatur && (
+                <p className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800 leading-relaxed">
+                  Lokasi kantor belum diatur. Minta Admin mengaturnya di menu <b>Rekap Absensi</b>.
+                </p>
+              )}
+            </>
+          )}
+
+          {error && (
+            <p role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700 leading-relaxed">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-px" aria-hidden="true" />
+              <span>{error}</span>
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

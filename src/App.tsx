@@ -22,6 +22,7 @@ import {
   Grid3x3,
   SquarePen,
   Table2,
+  CalendarCheck,
 } from 'lucide-react';
 import {
   ALAT_PILIHAN,
@@ -87,6 +88,7 @@ const ResourcesManager = lazyRetry(() => import('./components/ResourcesManager')
 const RekapDokumen = lazyRetry(() => import('./components/RekapDokumen'), 'RekapDokumen');
 const InventarisPerusahaan = lazyRetry(() => import('./components/InventarisPerusahaan'), 'InventarisPerusahaan');
 const KelolaAkun = lazyRetry(() => import('./components/KelolaAkun'), 'KelolaAkun');
+const RekapAbsensi = lazyRetry(() => import('./components/RekapAbsensi'), 'RekapAbsensi');
 const PanduanMenu = lazyRetry(() => import('./components/PanduanMenu'), 'PanduanMenu');
 const LayananSlo = lazyRetry(() => import('./components/LayananSlo'), 'LayananSlo');
 const InputPelanggan = lazyRetry(() => import('./components/PelangganMenu'), 'InputPelanggan');
@@ -189,6 +191,7 @@ type ActiveTab =
   | 'alat'
   | 'peringatan'
   | 'akun'
+  | 'rekap-absensi'
   | 'profil'
   | 'aplikasi'
   | 'input-pelanggan'
@@ -220,7 +223,7 @@ const TAB_ACCESS: Record<UserSession['role'], ActiveTab[]> = {
   // Direktur: review, komentar & TTD Surat Tugas
   direktur: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', ...PELANGGAN_TABS.filter((t) => t !== 'input-sales-order')],
   // Admin: kontrol penuh
-  teknis: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'akun', 'profil', 'aplikasi', ...PELANGGAN_TABS],
+  teknis: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', ...PELANGGAN_TABS],
   // Marketing: hanya JO & SO (+ pemberitahuan ke Admin di Daftar Pekerjaan)
   sales: ['panduan', 'overview', 'proyek', 'layanan-slo', 'inventaris', 'profil', 'aplikasi', ...PELANGGAN_TABS],
   // PJT: atur leader, review dokumen & laporan
@@ -427,6 +430,10 @@ const TAB_META: Record<ActiveTab, { title: string; subtitle: string }> = {
     title: 'PERINGATAN MASA BERLAKU',
     subtitle: 'Pemantauan H-60, H-30, H-7 & Penguncian Otomatis Kedaluwarsa',
   },
+  'rekap-absensi': {
+    title: 'REKAP ABSENSI',
+    subtitle: 'Kehadiran Pegawai, Keterlambatan & Pengaturan Lokasi Absen (Khusus Admin)',
+  },
   akun: {
     title: 'KELOLA AKUN',
     subtitle: 'Tambah Pengguna, Ubah Peran, Nonaktifkan Akun & Reset Password',
@@ -446,7 +453,7 @@ const NAV_KEY = 'slo_nav';
 
 const VALID_TABS: ActiveTab[] = [
   'panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris',
-  'personel', 'alat', 'peringatan', 'akun', 'profil', 'aplikasi', ...PELANGGAN_TABS,
+  'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', ...PELANGGAN_TABS,
 ];
 const VALID_DOCS: DocTab[] = ['surat-tugas', 'surat-jalan', 'jsa'];
 
@@ -1536,6 +1543,7 @@ export default function App() {
     [
       { id: 'profil', label: 'Profil LIT', icon: Building2 },
       { id: 'aplikasi', label: 'Aplikasi', icon: AppWindow },
+      { id: 'rekap-absensi', label: 'Rekap Absensi', icon: CalendarCheck },
       { id: 'akun', label: 'Kelola Akun', icon: UserCog },
     ] as { id: ActiveTab; label: string; icon: typeof Building2 }[]
   ).filter((t) => TAB_ACCESS[db.role].includes(t.id));
@@ -1949,10 +1957,13 @@ export default function App() {
               userName={session.name}
               userPhotoUrl={session.photoURL}
               onUbahFoto={() => setFotoOpen(true)}
+              onToast={showToast}
               onOpenProject={handleOpenProject}
               onNavigate={handleNavigate}
             />
           )}
+
+          {activeTab === 'rekap-absensi' && db.role === 'teknis' && <RekapAbsensi onToast={showToast} />}
 
           {activeTab === 'akun' && db.role === 'teknis' && (
             <KelolaAkun

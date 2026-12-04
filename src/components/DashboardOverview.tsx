@@ -47,6 +47,7 @@ import {
 import { sloTrendPerTahun } from '../utils/sloTrend';
 import { SloTrendCard } from './SloTrendCard';
 import { GreetingBanner } from './GreetingBanner';
+import { AbsensiCard } from './AbsensiCard';
 import { getDjkPosisi, getSloTerbit, type SloRecord } from '../services/sloTerbitApi';
 
 type Role = UserSession['role'];
@@ -62,6 +63,7 @@ interface DashboardOverviewProps {
   userName: string;
   userPhotoUrl?: string;
   onUbahFoto?: () => void;
+  onToast?: (msg: string) => void;
   onOpenProject: (projectId: string, row?: 'prep_docs' | 'director') => void;
   onNavigate: (tab: string) => void;
 }
@@ -335,6 +337,7 @@ export function DashboardOverview({
   userName,
   userPhotoUrl,
   onUbahFoto,
+  onToast,
   onOpenProject,
   onNavigate,
 }: DashboardOverviewProps) {
@@ -596,6 +599,7 @@ export function DashboardOverview({
   return (
     <div className="ov-stagger flex flex-col gap-5">
       <GreetingBanner nama={userName} role={role} fotoUrl={userPhotoUrl} onUbahFoto={onUbahFoto} />
+      <AbsensiCard onToast={onToast} />
       {/* Banner ringkasan */}
       <section className="order-[-1] lg:order-none relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B1221] via-[#0F1E3D] to-[#172F63] border-b-4 border-b-yellow-400 p-5 sm:p-6 shadow-[0_16px_32px_-16px_rgba(11,18,33,0.6)] ring-1 ring-white/5">
         <span
