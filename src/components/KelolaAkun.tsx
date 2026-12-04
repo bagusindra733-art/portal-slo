@@ -86,6 +86,9 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
       onToast('Password awal minimal 8 karakter');
       return;
     }
+    if (!isNew && draft.username.trim().toLowerCase() !== draft.originalUsername) {
+      if (!window.confirm(`Ganti username "${draft.originalUsername}" menjadi "${draft.username.trim().toLowerCase()}"?`)) return;
+    }
     setBusy(true);
     try {
       await saveAccount(
@@ -234,7 +237,7 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
                     <button
                       type="button"
                       title="Ubah"
-                      onClick={() => setEditing({ draft: { ...a, password: '' }, isNew: false })}
+                      onClick={() => setEditing({ draft: { ...a, password: '', originalUsername: a.username }, isNew: false })}
                       className="p-2.5 md:p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -297,11 +300,15 @@ export function KelolaAkun({ inspectors, currentUsername, onToast, onResetData }
                 <input
                   type="text"
                   value={editing.draft.username}
-                  disabled={!editing.isNew}
                   onChange={(e) => set({ username: e.target.value })}
                   placeholder="contoh: budi.santoso"
-                  className={`${INPUT} font-mono disabled:opacity-60`}
+                  className={`${INPUT} font-mono`}
                 />
+                {!editing.isNew && editing.draft.username.trim().toLowerCase() !== editing.draft.originalUsername && (
+                  <span className="block text-xs font-normal text-amber-700">
+                    Username login berubah; pengguna harus masuk dengan username baru. Riwayat data tetap utuh.
+                  </span>
+                )}
               </label>
               <label className="text-xs font-semibold text-slate-700 space-y-1 block">
                 Nama Lengkap
