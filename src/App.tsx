@@ -2434,4 +2434,17 @@ export default function App() {
         </div>
       )}
 
-      {/* Non-intrusive Toast N
+      {/* Non-intrusive Toast Notification */}
+      {toastMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print toast-in fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-2rem)] flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0F1E3D] text-white text-sm font-semibold shadow-2xl border border-white/10"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-yellow-400" aria-hidden="true" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+    </div>
+  );
+}
