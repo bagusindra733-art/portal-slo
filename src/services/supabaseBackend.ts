@@ -179,6 +179,11 @@ export async function sbResetPassword(username: string): Promise<string> {
   return r.password || '';
 }
 
+export async function sbDeleteAccount(username: string): Promise<void> {
+  const r = await callAdmin({ action: 'delete', username });
+  if (!r.ok) throw new Error(r.error || 'Gagal menghapus akun.');
+}
+
 /* ---------------- Dokumen ---------------- */
 
 const KNOWN_FOLDERS = new Set(['surat-tugas', 'surat-jalan', 'jsa', 'scan-ttd', 'laporan', 'inventaris', 'skttk', 'sales-order']);
