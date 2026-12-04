@@ -22,6 +22,7 @@ function salamWaktu(date = new Date()): string {
 }
 
 const LOGIN_ART = `${import.meta.env.BASE_URL}assets/login-ilustrasi.webp`;
+const LOGIN_BG = `${import.meta.env.BASE_URL}assets/login-latar.webp`;
 
 const fieldWrap =
   'flex items-center gap-2.5 h-11 rounded-lg border border-slate-300 bg-white px-3.5 text-slate-800 transition focus-within:border-[#1E3A8A] focus-within:ring-4 focus-within:ring-[#1E3A8A]/15';
@@ -95,6 +96,19 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
         style={{
           background:
             'radial-gradient(60rem 38rem at 8% -5%, rgba(30,58,138,0.13), transparent 62%), radial-gradient(52rem 34rem at 100% 105%, rgba(217,119,6,0.14), transparent 62%), linear-gradient(180deg, #f8fafc 0%, #eef2f8 100%)',
+        }}
+      />
+      {/* Latar gardu listrik: dibuat pudar & sedikit kabur agar judul dan kartu form tetap terbaca */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          zIndex: -15,
+          backgroundImage: `linear-gradient(180deg, rgba(248,250,252,0.92) 0%, rgba(248,250,252,0.7) 38%, rgba(238,242,248,0.65) 100%), url(${LOGIN_BG})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center 40%',
+          filter: 'blur(2.5px)',
+          transform: 'scale(1.04)',
         }}
       />
       <div
