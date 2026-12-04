@@ -585,16 +585,22 @@ export function DaftarPekerjaan({
                     <p className="mt-1 text-xs text-amber-700">Belum ada Sales Order · Ref {r.project.no}</p>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-sm">
-                  <div>
-                    <span className="block text-xs font-semibold text-slate-500">Jenis Instalasi</span>
-                    {renderKolomInstalasi(r, 'jenis')}
-                  </div>
-                  <div>
-                    <span className="block text-xs font-semibold text-slate-500">Kapasitas</span>
-                    {renderKolomInstalasi(r, 'kapasitas')}
-                  </div>
-                </div>
+                {/* Satu blok per instalasi: jenis di atas, kapasitas di bawah. Teks boleh turun baris
+                    supaya jenis instalasi yang panjang tidak meluber ke kolom lain di layar sempit. */}
+                <ul className="divide-y divide-slate-200/70 rounded-lg bg-slate-50 border border-slate-100 text-sm">
+                  {r.barisInstalasi.every((b) => !b.jenis && !b.kapasitas) ? (
+                    <li className="px-3 py-2 text-slate-500">—</li>
+                  ) : (
+                    r.barisInstalasi.map((b) => (
+                      <li key={b.id} className="px-3 py-2.5">
+                        <span className="block text-xs font-semibold text-slate-500">Jenis Instalasi</span>
+                        <span className="block text-slate-800 break-words">{b.jenis || '—'}</span>
+                        <span className="mt-1.5 block text-xs font-semibold text-slate-500">Kapasitas</span>
+                        <span className="block text-slate-800 break-words">{b.kapasitas || '—'}</span>
+                      </li>
+                    ))
+                  )}
+                </ul>
                 {renderAksi(r)}
               </article>
             ))
