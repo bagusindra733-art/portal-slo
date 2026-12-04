@@ -140,6 +140,8 @@ export interface ManagedAccount {
   inspectorId?: string;
   pjtName?: string;
   aktif: boolean;
+  /** Hanya saat ubah akun: username sebelum diganti (dikirim bila username diubah). */
+  originalUsername?: string;
 }
 
 /** Admin: daftar semua akun. */
