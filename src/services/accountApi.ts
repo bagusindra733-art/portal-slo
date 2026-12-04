@@ -5,6 +5,7 @@ import {
   sbAccessToken,
   sbChangePassword,
   sbDbVersion,
+  sbDeleteAccount,
   sbDeleteFile,
   sbGetDb,
   sbGetFile,
@@ -341,6 +342,13 @@ export async function resetAccountPassword(username: string): Promise<string> {
   const data = await callWithSession({ action: 'resetPassword', username });
   needOk(data, 'Gagal mereset password.');
   return data.password || '';
+}
+
+/** Admin: hapus akun permanen (tidak bisa akun sendiri / Admin Teknis aktif terakhir). */
+export async function deleteAccount(username: string): Promise<void> {
+  if (useSbAuth) return sbDeleteAccount(username);
+  const data = await callWithSession({ action: 'deleteAccount', username });
+  needOk(data, 'Gagal menghapus akun.');
 }
 
 /** Semua pengguna: ganti password sendiri. */
