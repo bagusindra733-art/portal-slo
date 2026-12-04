@@ -436,7 +436,7 @@ const TAB_META: Record<ActiveTab, { title: string; subtitle: string }> = {
   },
   akun: {
     title: 'KELOLA AKUN',
-    subtitle: 'Tambah Pengguna, Ubah Peran, Nonaktifkan Akun & Reset Password',
+    subtitle: 'Tambah Pengguna, Ubah Peran, Nonaktifkan, Hapus Akun & Reset Password',
   },
   profil: {
     title: 'PROFIL LIT',
@@ -2434,13 +2434,4 @@ export default function App() {
         </div>
       )}
 
-      {/* Non-intrusive Toast Notification */}
-      {toastMsg && (
-        <div key={toastMsg} role="status" className="toast-in no-print fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-5 right-4 lg:right-5 z-[70] flex items-center gap-2.5 bg-[#0F172A] text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl border border-white/10">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-    </div>
-  );
-}
+      {/* Non-intrusive Toast N
