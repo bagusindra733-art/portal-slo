@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
-import { Inspector, UserSession } from '../types/portal';
+import { Eye, EyeOff, Fingerprint } from 'lucide-react';
+import { Inspector, PortalAccount, UserSession } from '../types/portal';
 import { verifyLogin } from '../services/accountApi';
+import {
+  biometricSupported,
+  biometricUser,
+  disableBiometric,
+  enableBiometric,
+  readBiometricCredentials,
+  BiometricError,
+} from '../services/biometricLogin';
 
 interface LoginViewProps {
   inspectors: Inspector[];
@@ -10,6 +18,9 @@ interface LoginViewProps {
 }
 
 const REMEMBER_KEY = 'portal-slo-remember-user';
+/** Sidik jari otomatis muncul hanya sekali per pembukaan aplikasi (bukan setelah logout manual). */
+let bioAutoPrompted = false;
+const BAD_LOGIN_RE = /tidak sesuai/i;
 
 /** Sapaan mengikuti jam di perangkat pengguna. */
 function salamWaktu(date = new Date()): string {
@@ -46,6 +57,11 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
   /** Menyala sebentar tiap gagal masuk, untuk animasi getar pada form. */
   const [shake, setShake] = useState(false);
   const [salam] = useState(() => salamWaktu());
+  /** Sidik jari: tersedia di HP ini & sudah diaktifkan. */
+  const [bioReady, setBioReady] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+  /** Login password sudah berhasil; menunggu jawaban "aktifkan sidik jari?". */
+  const [askBio, setAskBio] = useState<{ account: PortalAccount; password: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -58,6 +74,67 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
       /* penyimpanan browser tidak tersedia: abaikan */
     }
   }, []);
+
+  const finishLogin = (matched: PortalAccount) => {
+    onPortalLogin({
+      mode: 'portal',
+      username: matched.username,
+      name: matched.name,
+      email: matched.email,
+      role: matched.role,
+      inspectorId: matched.inspectorId,
+      pjtName: matched.pjtName,
+      photoURL: matched.photoURL,
+    });
+  };
+
+  const handleBiometric = async () => {
+    setError(null);
+    setInfo(null);
+    setBioBusy(true);
+    try {
+      const cred = await readBiometricCredentials();
+      const matched = await verifyLogin(cred.username, cred.password);
+      finishLogin(matched);
+    } catch (err) {
+      if (err instanceof BiometricError) {
+        setInfo(err.message);
+        if (!biometricUser()) setBioReady(false);
+      } else if (err instanceof Error && BAD_LOGIN_RE.test(err.message)) {
+        // Password sudah diganti / akun dinonaktifkan: data tersimpan tidak berlaku lagi.
+        await disableBiometric();
+        setBioReady(false);
+        setError('Password berubah. Masuk dengan password, lalu aktifkan sidik jari lagi.');
+        setShake(true);
+      } else {
+        setError(err instanceof Error ? err.message : 'Gagal masuk. Coba lagi.');
+      }
+    } finally {
+      setBioBusy(false);
+    }
+  };
+
+  const handleMatikanBio = async () => {
+    await disableBiometric();
+    setBioReady(false);
+    setError(null);
+    setInfo('Login sidik jari dimatikan. Masuk dengan password.');
+  };
+
+  const jawabBio = async (aktifkan: boolean) => {
+    const pending = askBio;
+    if (!pending) return;
+    setAskBio(null);
+    if (aktifkan) {
+      try {
+        await enableBiometric(pending.account.username, pending.password);
+      } catch (err) {
+        // Gagal mengaktifkan tidak boleh menghalangi login.
+        window.alert(err instanceof Error ? err.message : 'Gagal mengaktifkan sidik jari.');
+      }
+    }
+    finishLogin(pending.account);
+  };
 
   const handlePortalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,16 +149,12 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
       } catch {
         /* abaikan */
       }
-      onPortalLogin({
-        mode: 'portal',
-        username: matched.username,
-        name: matched.name,
-        email: matched.email,
-        role: matched.role,
-        inspectorId: matched.inspectorId,
-        pjtName: matched.pjtName,
-        photoURL: matched.photoURL,
-      });
+      // Tawarkan sidik jari bila HP mendukung dan akun ini belum diaktifkan.
+      if ((await biometricSupported()) && biometricUser() !== matched.username) {
+        setAskBio({ account: matched, password });
+        return;
+      }
+      finishLogin(matched);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal masuk. Coba lagi.');
       setShake(true);
@@ -89,6 +162,26 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
       setBusy(false);
     }
   };
+
+  // Cek sidik jari saat halaman dibuka; langsung munculkan prompt sekali per pembukaan aplikasi.
+  useEffect(() => {
+    let batal = false;
+    (async () => {
+      const bioUser = biometricUser();
+      if (!bioUser || !(await biometricSupported())) return;
+      if (batal) return;
+      setBioReady(true);
+      setUsername((u) => u || bioUser);
+      if (!bioAutoPrompted && !authError) {
+        bioAutoPrompted = true;
+        void handleBiometric();
+      }
+    })();
+    return () => {
+      batal = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const shownError = error || authError;
 
@@ -143,6 +236,30 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
           {info && (
             <div role="status" className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm font-medium text-sky-800">
               {info}
+            </div>
+          )}
+
+          {bioReady && (
+            <div className="mb-5">
+              <button
+                type="button"
+                onClick={() => void handleBiometric()}
+                disabled={bioBusy || busy}
+                className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-[#1E3A8A] bg-white text-sm font-bold text-[#1E3A8A] transition hover:bg-[#1E3A8A]/5 active:translate-y-px disabled:opacity-60 sm:h-11"
+              >
+                <Fingerprint className="h-5 w-5" aria-hidden="true" />
+                {bioBusy ? 'Memeriksa…' : 'Masuk dengan sidik jari'}
+              </button>
+              <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                <span>atau masuk dengan password di bawah</span>
+                <button
+                  type="button"
+                  onClick={() => void handleMatikanBio()}
+                  className="cursor-pointer font-semibold text-slate-600 hover:underline"
+                >
+                  Matikan sidik jari
+                </button>
+              </div>
             </div>
           )}
 
@@ -246,6 +363,42 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
           Design by <span className="font-semibold text-slate-600">Bagus Indra</span>
         </p>
       </main>
+      {askBio && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="bio-title"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#1E3A8A]/10 text-[#1E3A8A]">
+              <Fingerprint className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h2 id="bio-title" className="text-center text-lg font-bold text-slate-900">
+              Mau login pakai sidik jari lain kali?
+            </h2>
+            <p className="mt-2 text-center text-sm text-slate-600">
+              Tinggal tempelkan jari, tanpa mengetik password. Password tetap bisa dipakai kapan saja.
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => void jawabBio(true)}
+                className="h-11 cursor-pointer rounded-lg bg-[#1E3A8A] text-sm font-bold text-white hover:bg-[#1B3478]"
+              >
+                Ya, aktifkan
+              </button>
+              <button
+                type="button"
+                onClick={() => void jawabBio(false)}
+                className="h-11 cursor-pointer rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Nanti saja
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
