@@ -25,6 +25,8 @@ npm run android:open           # buka Android Studio → Build > Build APK(s)
 Setiap mengubah kode web, ulangi `npm run android:sync`.
 
 ## Yang sudah disesuaikan
+- Pemeriksaan pembaruan APK otomatis saat aplikasi Android dibuka; pengguna dapat mengunduh APK baru melalui tautan GitHub Releases.
+- Metadata versi tersedia di `public/app-version.json`. Naikkan `versionCode` dan isi `downloadUrl` sebelum build rilis.
 - Unduh PDF / CSV / foto tag: di aplikasi dibuka lewat menu Bagikan (simpan ke Files, Drive, WhatsApp), karena unduhan browser tidak jalan di WebView.
 - Pratinjau berkas Personel & Sertifikat: tidak memakai tab baru di aplikasi.
 - Izin kamera dan lokasi ditambahkan otomatis (dipakai CameraModal).
