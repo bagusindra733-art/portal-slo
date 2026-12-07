@@ -7,10 +7,10 @@ import { UpdateAplikasiPanel } from './UpdateAplikasiPanel';
 
 type Bagian = 'faq' | 'update' | 'kontak';
 
-const BAGIAN: { id: Bagian; label: string; icon: typeof HelpCircle }[] = [
-  { id: 'faq', label: 'FAQ', icon: HelpCircle },
-  { id: 'update', label: 'Update Aplikasi', icon: RefreshCw },
-  { id: 'kontak', label: 'Hubungi Kami', icon: MessageCircle },
+const BAGIAN: { id: Bagian; label: string; pendek: string; icon: typeof HelpCircle }[] = [
+  { id: 'faq', label: 'FAQ', pendek: 'FAQ', icon: HelpCircle },
+  { id: 'update', label: 'Update Aplikasi', pendek: 'Update', icon: RefreshCw },
+  { id: 'kontak', label: 'Hubungi Kami', pendek: 'Kontak', icon: MessageCircle },
 ];
 
 function FaqPanel() {
@@ -27,7 +27,7 @@ function FaqPanel() {
           type="search"
           value={kata}
           onChange={(e) => setKata(e.target.value)}
-          placeholder="Cari pertanyaan, mis. absen, password, update"
+          placeholder="Cari pertanyaan…"
           className="w-full h-11 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
         />
       </label>
@@ -138,7 +138,7 @@ export function PengaturanMenu({ role }: { role: Role; onToast?: (msg: string) =
   const [bagian, setBagian] = useState<Bagian>('faq');
   return (
     <div className="space-y-4 max-w-4xl">
-      <div role="tablist" aria-label="Bagian pengaturan" className="flex gap-1.5 rounded-2xl bg-white border border-slate-200/80 p-1.5 overflow-x-auto">
+      <div role="tablist" aria-label="Bagian pengaturan" className="grid grid-cols-3 gap-1.5 rounded-2xl bg-white border border-slate-200/80 p-1.5">
         {BAGIAN.map((b) => {
           const Icon = b.icon;
           const on = bagian === b.id;
@@ -149,12 +149,13 @@ export function PengaturanMenu({ role }: { role: Role; onToast?: (msg: string) =
               role="tab"
               aria-selected={on}
               onClick={() => setBagian(b.id)}
-              className={`sentuh-kecil flex-1 min-w-fit inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
+              className={`sentuh-kecil min-w-0 inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-14 sm:min-h-0 sm:h-10 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
                 on ? 'bg-[#0F1E3D] text-yellow-300 shadow' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              <Icon className="w-4 h-4" aria-hidden="true" />
-              {b.label}
+              <Icon className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate sm:hidden">{b.pendek}</span>
+              <span className="hidden sm:inline whitespace-nowrap">{b.label}</span>
             </button>
           );
         })}
