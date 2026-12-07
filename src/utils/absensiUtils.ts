@@ -119,6 +119,49 @@ export function jamLive(d: Date, zona = ZONA_DEFAULT): string {
   return `${p.h}:${p.mi}:${p.s}`;
 }
 
+/** Zona waktu perangkat (mengikuti pengaturan HP/laptop; otomatis berganti bila pindah wilayah). */
+export function zonaPerangkat(): string {
+  try {
+    const z = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (z) {
+      new Intl.DateTimeFormat('en-GB', { timeZone: z }).format(new Date()); // pastikan zona valid
+      return z;
+    }
+  } catch {
+    /* jatuh ke zona bawaan */
+  }
+  return ZONA_DEFAULT;
+}
+
+/** Selisih zona terhadap UTC, dalam menit (WIB = 420, WITA = 480, WIT = 540). */
+export function offsetMenit(d: Date, zona: string): number {
+  const p = bagianZona(d, zona);
+  const sebagaiUtc = Date.UTC(Number(p.y), Number(p.mo) - 1, Number(p.d), Number(p.h), Number(p.mi), Number(p.s));
+  const detik = Math.floor(d.getTime() / 1000) * 1000;
+  return Math.round((sebagaiUtc - detik) / 60000);
+}
+
+/** Label zona: WIB (UTC+7), WITA (UTC+8), WIT (UTC+9); di luar itu ditulis UTC±jam. */
+export function labelZona(d: Date, zona = ZONA_DEFAULT): string {
+  const off = offsetMenit(d, zona);
+  if (off === 420) return 'WIB';
+  if (off === 480) return 'WITA';
+  if (off === 540) return 'WIT';
+  const tanda = off < 0 ? '-' : '+';
+  const abs = Math.abs(off);
+  const jam = Math.floor(abs / 60);
+  const sisa = abs % 60;
+  return `UTC${tanda}${jam}${sisa ? ':' + String(sisa).padStart(2, '0') : ''}`;
+}
+
+/** Geser \"HH:MM\" sebanyak `menit` (dibungkus 24 jam), mis. 09:25 + (-60) -> 08:25. */
+export function geserJam(hhmm: string, menit: number): string {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm ?? '');
+  if (!m) return hhmm;
+  const total = (((Number(m[1]) * 60 + Number(m[2]) + menit) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
 /** Tanggal "YYYY-MM-DD" menurut zona kantor. */
 export function tanggalZona(d: Date, zona = ZONA_DEFAULT): string {
   const p = bagianZona(d, zona);
