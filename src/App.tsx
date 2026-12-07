@@ -64,9 +64,6 @@ import { PanduanDialog } from './app/components/PanduanDialog';
 import { ResetDataDialog } from './app/components/ResetDataDialog';
 import { SignedPdfRenderer } from './app/components/SignedPdfRenderer';
 import { ToastBanner } from './app/components/ToastBanner';
-import { UpdateApkDialog } from './app/components/UpdateApkDialog';
-import { checkForApkUpdate } from './services/appUpdate';
-import type { AppVersionInfo } from './services/appUpdate';
 
 /** Keluar otomatis bila tidak aktif (menit). Bisa diubah lewat VITE_IDLE_MINUTES; 0 = nonaktif. */
 const IDLE_MINUTES = Number(import.meta.env.VITE_IDLE_MINUTES ?? 15);
@@ -114,22 +111,7 @@ export default function App() {
   const [printingGlobal, setPrintingGlobal] = useState(false);
   const [changePwOpen, setChangePwOpen] = useState(false);
   const [fotoOpen, setFotoOpen] = useState(false);
-  const [apkUpdate, setApkUpdate] = useState<{ local: AppVersionInfo; remote: AppVersionInfo } | null>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void checkForApkUpdate()
-      .then((update) => {
-        if (!cancelled && update) setApkUpdate(update);
-      })
-      .catch((error) => {
-        console.warn('Pemeriksaan pembaruan APK gagal:', error);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const { toastMsg, showToast } = useToast();
 
@@ -420,13 +402,6 @@ export default function App() {
           authError={authError}
         />
         <ToastBanner message={toastMsg} />
-        {apkUpdate && (
-          <UpdateApkDialog
-            localVersion={apkUpdate.local}
-            remoteVersion={apkUpdate.remote}
-            onClose={() => setApkUpdate(null)}
-          />
-        )}
       </>
     );
   }
@@ -680,13 +655,6 @@ export default function App() {
 
       {/* Non-intrusive Toast Notification */}
       <ToastBanner message={toastMsg} />
-      {apkUpdate && (
-        <UpdateApkDialog
-          localVersion={apkUpdate.local}
-          remoteVersion={apkUpdate.remote}
-          onClose={() => setApkUpdate(null)}
-        />
-      )}
     </div>
   );
 }
