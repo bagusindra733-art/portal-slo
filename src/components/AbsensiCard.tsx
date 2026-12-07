@@ -15,12 +15,16 @@ import {
   PENGATURAN_AWAL,
   jamDari,
   jamLive,
+  geserJam,
   jarakMeter,
+  labelZona,
+  offsetMenit,
   selisihMenit,
   statusHariIni,
   tanggalZona,
   teksJarak,
   teksSelisih,
+  zonaPerangkat,
   type AbsensiPengaturan,
   type AbsensiRow,
   type JenisIzin,
@@ -137,8 +141,16 @@ export function AbsensiCard({ onToast }: Props) {
   }, [tanggal, muat]);
 
   const status = statusHariIni(row);
-  const jam = jamLive(now, set.zona);
-  const jamMenit = jam.slice(0, 5);
+  // Perhitungan terlambat/lagi tetap memakai zona kantor; tampilan mengikuti zona perangkat (WIB/WITA/WIT).
+  const jamKantor = jamLive(now, set.zona);
+  const jamMenit = jamKantor.slice(0, 5);
+  const zonaTampil = zonaPerangkat();
+  const jam = jamLive(now, zonaTampil);
+  const labelTampil = labelZona(now, zonaTampil);
+  const labelKantor = labelZona(now, set.zona);
+  const geser = offsetMenit(now, zonaTampil) - offsetMenit(now, set.zona);
+  const masukTampil = geserJam(set.jamMasuk, geser);
+  const pulangTampil = geserJam(set.jamPulang, geser);
   const kantorBelumDiatur = set.lat === null || set.lng === null;
 
   /** Urutan: baca GPS -> unggah selfie -> absen (server memeriksa foto). Tanpa foto yang sah, absen ditolak. */
@@ -196,10 +208,10 @@ export function AbsensiCard({ onToast }: Props) {
   let bantu = '';
   if (status === 'belum') {
     const sel = selisihMenit(jamMenit, set.jamMasuk);
-    bantu = sel >= 0 ? `Jam masuk ${set.jamMasuk} · ${sel === 0 ? 'tepat sekarang' : `${teksSelisih(sel)} lagi`}` : `Lewat jam masuk ${teksSelisih(-sel)} · akan tercatat terlambat`;
+    bantu = sel >= 0 ? `Jam masuk ${masukTampil} ${labelTampil} · ${sel === 0 ? 'tepat sekarang' : `${teksSelisih(sel)} lagi`}` : `Lewat jam masuk ${teksSelisih(-sel)} · akan tercatat terlambat`;
   } else if (status === 'bekerja') {
     const sel = selisihMenit(jamMenit, set.jamPulang);
-    bantu = sel > 0 ? `Jam pulang ${set.jamPulang} · ${teksSelisih(sel)} lagi` : `Sudah lewat jam pulang ${set.jamPulang}`;
+    bantu = sel > 0 ? `Jam pulang ${pulangTampil} ${labelTampil} · ${teksSelisih(sel)} lagi` : `Sudah lewat jam pulang ${pulangTampil} ${labelTampil}`;
   } else {
     bantu = 'Absensi hari ini lengkap';
   }
@@ -223,7 +235,7 @@ export function AbsensiCard({ onToast }: Props) {
               Absensi Kerja
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-              Masuk {set.jamMasuk} · Pulang {set.jamPulang}
+              Masuk {masukTampil} · Pulang {pulangTampil} {labelTampil}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
               <MapPin className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
@@ -241,10 +253,10 @@ export function AbsensiCard({ onToast }: Props) {
           <p
             className="mt-3 font-display font-extrabold tabular-nums tracking-tight text-[#0F1E3D] text-4xl sm:text-5xl leading-none"
             aria-live="off"
-            title="Waktu server mengikuti zona WITA"
+            title={`Jam mengikuti zona perangkat Anda (${labelTampil}). Jam kerja kantor mengikuti ${labelKantor}.`}
           >
             {jam}
-            <span className="ml-2 align-top text-xs font-bold text-slate-400">WITA</span>
+            <span className="ml-2 align-top text-xs font-bold text-slate-400">{labelTampil}</span>
           </p>
           <p className="mt-2 text-sm text-slate-500">{bantu}</p>
 
@@ -252,7 +264,7 @@ export function AbsensiCard({ onToast }: Props) {
           <div className="mt-4 grid grid-cols-2 gap-3 max-w-md">
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Masuk</p>
-              <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-[#0F1E3D]">{jamDari(row?.masukAt, set.zona)}</p>
+              <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-[#0F1E3D]">{jamDari(row?.masukAt, zonaTampil)}</p>
               {row?.masukAt && (
                 <p className={`text-[11px] font-semibold ${row.terlambatMenit > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
                   {row.terlambatMenit > 0 ? `Terlambat ${teksSelisih(row.terlambatMenit)}` : 'Tepat waktu'}
@@ -261,7 +273,7 @@ export function AbsensiCard({ onToast }: Props) {
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pulang</p>
-              <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-[#0F1E3D]">{jamDari(row?.pulangAt, set.zona)}</p>
+              <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-[#0F1E3D]">{jamDari(row?.pulangAt, zonaTampil)}</p>
               {row?.pulangAt && (
                 <p className={`text-[11px] font-semibold ${row.pulangCepatMenit > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
                   {row.pulangCepatMenit > 0 ? `Lebih awal ${teksSelisih(row.pulangCepatMenit)}` : 'Sesuai jam'}
