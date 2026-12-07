@@ -52,6 +52,17 @@ Setiap mengubah kode web, ulangi `npm run android:sync`.
 - Izin kamera dan lokasi ditambahkan otomatis (dipakai CameraModal).
 - Login sidik jari (hanya di APK): setelah login password, aplikasi menawarkan sidik jari. Username + password disimpan terenkripsi di Android Keystore (plugin `@capgo/capacitor-native-biometric`), dibuka hanya setelah sidik jari lolos. Satu akun per HP. Bila password diganti, data tersimpan otomatis dihapus dan pengguna diminta login password lagi. Website tidak terpengaruh.
 
+## Pembaruan otomatis (Pengaturan → Update Aplikasi)
+Tombol **Periksa Pembaruan** memeriksa dua hal sekaligus:
+- **Web**: `build-info.json` (dibuat otomatis setiap `vite build`) dibandingkan dengan ID build yang sedang berjalan. Bila berbeda, cache dibuang dan halaman dimuat ulang sehingga berkas terbaru menimpa yang lama. Tidak perlu menaikkan versi manual.
+- **APK Android**: `public/app-version.json` dibandingkan dengan `versionCode` APK terpasang. Bila lebih baru, APK diunduh ke cache perangkat (nama berkas tetap, jadi unduhan lama tertimpa), lalu pemasang Android dibuka. Pengguna cukup menekan **Perbarui/Pasang**; Android tidak mengizinkan pemasangan tanpa konfirmasi.
+
+Untuk merilis APK baru: naikkan `versionCode` & `versionName` di `public/app-version.json`, unggah `app-release.apk` ke GitHub Releases, lalu pastikan `releaseUrl` (atau `apkUrl`) berisi tautan **langsung** ke berkas `.apk` (HTTPS). APK harus ditandatangani dengan keystore yang sama dengan versi terpasang.
+
+Catatan:
+- Komponen pemasang (`ApkInstaller`) ditambahkan oleh `scripts/android-installer.mjs` (sudah dipanggil di workflow dan `npm run android:sync`), bersama izin `REQUEST_INSTALL_PACKAGES`. APK lama yang dibuat sebelum ini belum punya komponen tersebut: pada APK itu tombol hanya membuka tautan unduhan. Pasang APK baru satu kali secara manual; pembaruan berikutnya otomatis.
+- Izin `REQUEST_INSTALL_PACKAGES` ditolak Google Play untuk aplikasi tanpa deklarasi khusus. Selama APK dibagikan lewat GitHub Releases (bukan Play Store), ini tidak jadi masalah.
+
 ## Catatan
 - Workflow menghasilkan APK release bertanda tangan, bukan APK debug.
 - APK yang dibagikan dari rilis pertama ini hanya dapat diperbarui memakai keystore yang sama.
