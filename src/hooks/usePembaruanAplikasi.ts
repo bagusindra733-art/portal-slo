@@ -3,12 +3,13 @@ import { Capacitor } from '@capacitor/core';
 import {
   periksaApk,
   periksaPembaruanWeb,
+  sudahDicobaPasangApk,
   terapkanPembaruanWeb,
   unduhDanPasangApk,
   type AppVersionInfo,
 } from '../services/appUpdate';
 
-export type FasePembaruan = 'diam' | 'memeriksa' | 'terbaru' | 'mengunduh' | 'dipasang' | 'memuat-ulang' | 'gagal';
+export type FasePembaruan = 'diam' | 'memeriksa' | 'terbaru' | 'mengunduh' | 'dipasang' | 'memuat-ulang' | 'gagal' | 'apk-tidak-cocok';
 
 /**
  * Alur "Periksa Pembaruan": cek APK (di Android) dan build web. Bila ada yang baru,
@@ -19,6 +20,7 @@ export function usePembaruanAplikasi() {
   const [persen, setPersen] = useState<number | null>(null);
   const [pesan, setPesan] = useState('');
   const [versiBaru, setVersiBaru] = useState<string | null>(null);
+  const [apkTertunda, setApkTertunda] = useState<AppVersionInfo | null>(null);
   const sibuk = useRef(false);
 
   /** Unduh APK `info`, timpa unduhan lama, lalu buka pemasang Android. */
@@ -53,6 +55,7 @@ export function usePembaruanAplikasi() {
     setPesan('');
     setPersen(null);
     setVersiBaru(null);
+    setApkTertunda(null);
 
     const native = Capacitor.isNativePlatform();
     let apk: Awaited<ReturnType<typeof periksaApk>> = null;
@@ -73,6 +76,17 @@ export function usePembaruanAplikasi() {
 
     // 1) APK Android lebih baru: unduh & pasang (setelah itu aplikasi memuat web terbaru sendiri).
     if (apk?.tersedia) {
+      // Sudah pernah dipasang tetapi versi terpasang tetap lama: jangan unduh ulang tanpa konfirmasi.
+      if (sudahDicobaPasangApk(apk.remote.versionCode)) {
+        setApkTertunda(apk.remote);
+        setFase('apk-tidak-cocok');
+        setPesan(
+          `Versi terpasang (kode ${apk.local.versionCode}) masih lebih lama dari yang diumumkan (kode ${apk.remote.versionCode}), padahal APK terbaru sudah pernah dipasang. ` +
+            'Kemungkinan berkas APK di GitHub Releases dibuat dengan versionCode lama. Bangun ulang APK dari versi terbaru lalu unggah ulang, atau turunkan versionCode di app-version.json.'
+        );
+        sibuk.current = false;
+        return;
+      }
       sibuk.current = false;
       await perbaruiApk(apk.remote);
       return;
@@ -97,5 +111,5 @@ export function usePembaruanAplikasi() {
     sibuk.current = false;
   }, [perbaruiApk]);
 
-  return { fase, persen, pesan, versiBaru, periksa, perbaruiApk };
+  return { fase, persen, pesan, versiBaru, apkTertunda, periksa, perbaruiApk };
 }

@@ -6,7 +6,7 @@ import { usePembaruanAplikasi } from '../hooks/usePembaruanAplikasi';
 /** Pengaturan → Update Aplikasi: satu tombol memeriksa, mengunduh, dan menimpa versi lama. */
 export function UpdateAplikasiPanel() {
   const [versi, setVersi] = useState<VersiTerpasang | null>(null);
-  const { fase, persen, pesan, versiBaru, periksa } = usePembaruanAplikasi();
+  const { fase, persen, pesan, versiBaru, apkTertunda, periksa, perbaruiApk } = usePembaruanAplikasi();
 
   useEffect(() => {
     let batal = false;
@@ -96,6 +96,22 @@ export function UpdateAplikasiPanel() {
             </p>
           )}
           {fase === 'diam' && pesan && <p className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-sm text-slate-700">{pesan}</p>}
+          {fase === 'apk-tidak-cocok' && (
+            <div role="alert" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900 space-y-3">
+              <p className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {pesan}
+              </p>
+              {apkTertunda && (
+                <button
+                  type="button"
+                  onClick={() => void perbaruiApk(apkTertunda)}
+                  className="sentuh-kecil inline-flex items-center justify-center h-10 px-4 rounded-lg border border-amber-300 bg-white font-semibold text-amber-900 cursor-pointer"
+                >
+                  Tetap unduh ulang
+                </button>
+              )}
+            </div>
+          )}
           {fase === 'gagal' && (
             <p role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {pesan}

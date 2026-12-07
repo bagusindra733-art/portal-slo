@@ -164,6 +164,51 @@ export function persenUnduh(bytes: number, total: number): number | null {
 
 export type HasilPembaruanApk = 'installer-dibuka' | 'dibuka-di-browser';
 
+/* ------------------------------------------------------------------ */
+/* Pengaman "unduh berulang": ingat APK yang sudah pernah dipasangkan  */
+/* ------------------------------------------------------------------ */
+
+const KUNCI_PERCOBAAN = 'portal-slo:apk-percobaan';
+/** Berubah setiap aplikasi dijalankan ulang (Android mematikan proses saat APK ditimpa). */
+const ID_SESI = Date.now().toString(36);
+
+export interface RekamPercobaanApk {
+  kode: number;
+  sesi: string;
+}
+
+/**
+ * True bila APK versi `kodeRemote` sudah pernah dibuka di pemasang, aplikasi sudah dijalankan ulang
+ * sesudahnya, tetapi versi terpasang tetap lebih lama. Artinya berkas APK di server tidak punya
+ * versionCode yang dijanjikan app-version.json, dan mengunduh lagi hanya mengulang masalah yang sama.
+ */
+export function apkSudahDicoba(rekam: RekamPercobaanApk | null, kodeRemote: number, sesiSekarang: string): boolean {
+  return !!rekam && rekam.kode === kodeRemote && rekam.sesi !== sesiSekarang;
+}
+
+export function bacaPercobaanApk(): RekamPercobaanApk | null {
+  try {
+    const mentah = localStorage.getItem(KUNCI_PERCOBAAN);
+    if (!mentah) return null;
+    const v = JSON.parse(mentah) as Partial<RekamPercobaanApk>;
+    return typeof v.kode === 'number' && typeof v.sesi === 'string' ? { kode: v.kode, sesi: v.sesi } : null;
+  } catch {
+    return null;
+  }
+}
+
+function catatPercobaanApk(kode: number): void {
+  try {
+    localStorage.setItem(KUNCI_PERCOBAAN, JSON.stringify({ kode, sesi: ID_SESI } satisfies RekamPercobaanApk));
+  } catch {
+    /* penyimpanan tidak tersedia */
+  }
+}
+
+export function sudahDicobaPasangApk(kodeRemote: number): boolean {
+  return apkSudahDicoba(bacaPercobaanApk(), kodeRemote, ID_SESI);
+}
+
 /**
  * Mengunduh APK terbaru ke cache perangkat (berkas bernama tetap, jadi unduhan lama selalu tertimpa),
  * lalu membuka pemasang Android. Android tetap meminta konfirmasi pengguna sebelum aplikasi ditimpa.
@@ -213,6 +258,7 @@ export async function unduhDanPasangApk(
 
   const { uri } = await Filesystem.getUri(opsi);
   try {
+    catatPercobaanApk(info.versionCode);
     await ApkInstaller.install({ path: uri.replace(/^file:\/\//, '') });
   } catch (e) {
     const kode = (e as { code?: string } | null)?.code;

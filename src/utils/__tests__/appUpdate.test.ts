@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaBuildBaru, isNewerVersion, persenUnduh, urlApkLangsung } from '../../services/appUpdate';
+import { adaBuildBaru, apkSudahDicoba, isNewerVersion, persenUnduh, urlApkLangsung } from '../../services/appUpdate';
 import { FAQ, cariFaq } from '../../data/faq';
 
 describe('app update version check', () => {
@@ -49,6 +49,15 @@ describe('pembaruan APK', () => {
     expect(persenUnduh(300, 200)).toBe(100);
     expect(persenUnduh(10, 0)).toBeNull();
     expect(persenUnduh(Number.NaN, 100)).toBeNull();
+  });
+});
+
+describe('pengaman unduh berulang', () => {
+  it('hanya menandai bila versi sama, sesi aplikasi sudah berganti', () => {
+    expect(apkSudahDicoba({ kode: 2, sesi: 'a' }, 2, 'b')).toBe(true);
+    expect(apkSudahDicoba({ kode: 2, sesi: 'a' }, 2, 'a')).toBe(false); // masih sesi yang sama (installer dibatalkan)
+    expect(apkSudahDicoba({ kode: 1, sesi: 'a' }, 2, 'b')).toBe(false); // percobaan untuk versi lain
+    expect(apkSudahDicoba(null, 2, 'b')).toBe(false);
   });
 });
 
