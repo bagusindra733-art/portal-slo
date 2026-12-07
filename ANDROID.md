@@ -63,6 +63,13 @@ Catatan:
 - Komponen pemasang (`ApkInstaller`) ditambahkan oleh `scripts/android-installer.mjs` (sudah dipanggil di workflow dan `npm run android:sync`), bersama izin `REQUEST_INSTALL_PACKAGES`. APK lama yang dibuat sebelum ini belum punya komponen tersebut: pada APK itu tombol hanya membuka tautan unduhan. Pasang APK baru satu kali secara manual; pembaruan berikutnya otomatis.
 - Izin `REQUEST_INSTALL_PACKAGES` ditolak Google Play untuk aplikasi tanpa deklarasi khusus. Selama APK dibagikan lewat GitHub Releases (bukan Play Store), ini tidak jadi masalah.
 
+## Bila "Periksa Pembaruan" terus mengunduh ulang
+Penyebabnya hampir selalu `versionCode` di dalam berkas APK yang diunggah ke GitHub Releases lebih kecil dari
+`versionCode` di `public/app-version.json` (misalnya APK dibangun sebelum angka dinaikkan). Setelah dipasang, aplikasi
+tetap dianggap usang. Workflow kini menggagalkan build bila angkanya tidak cocok, dan aplikasi menampilkan peringatan
+(bukan mengunduh lagi) bila APK terbaru sudah pernah dipasang tetapi versi terpasang tidak berubah.
+Solusi: jalankan workflow dari commit yang `app-version.json`-nya sudah benar, lalu unggah ulang APK-nya ke Release.
+
 ## Catatan
 - Workflow menghasilkan APK release bertanda tangan, bukan APK debug.
 - APK yang dibagikan dari rilis pertama ini hanya dapat diperbarui memakai keystore yang sama.
