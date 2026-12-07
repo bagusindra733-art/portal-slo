@@ -5,7 +5,10 @@ import {
   hariIso,
   hariKerjaDalam,
   jamDari,
+  geserJam,
   jamLive,
+  labelZona,
+  offsetMenit,
   jarakMeter,
   potongJam,
   rekapPerPegawai,
@@ -42,6 +45,23 @@ describe('absensiUtils', () => {
     expect(tanggalZona(new Date('2026-12-04T17:00:00Z'))).toBe('2026-12-05');
     expect(jamDari('2026-12-04T09:00:00Z')).toBe('17:00');
     expect(jamDari(null)).toBe('-');
+  });
+
+  it('label zona otomatis: WIB, WITA, WIT', () => {
+    const t = new Date('2026-12-04T05:00:00Z');
+    expect(labelZona(t, 'Asia/Jakarta')).toBe('WIB');
+    expect(labelZona(t, 'Asia/Makassar')).toBe('WITA');
+    expect(labelZona(t, 'Asia/Jayapura')).toBe('WIT');
+    expect(labelZona(t, 'UTC')).toBe('UTC+0');
+    expect(offsetMenit(t, 'Asia/Jakarta')).toBe(420);
+    expect(jamLive(new Date('2026-12-04T05:00:30Z'), 'Asia/Jakarta')).toBe('12:00:30');
+    expect(jamLive(new Date('2026-12-04T05:00:30Z'), 'Asia/Jayapura')).toBe('14:00:30');
+  });
+
+  it('geser jam antar zona', () => {
+    expect(geserJam('09:25', -60)).toBe('08:25');
+    expect(geserJam('17:00', 60)).toBe('18:00');
+    expect(geserJam('00:30', -60)).toBe('23:30');
   });
 
   it('format jam, selisih, dan jarak', () => {
