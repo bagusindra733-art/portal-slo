@@ -18,3 +18,4 @@ export const DataPenawaran = lazyRetry(() => import('../components/PenawaranMenu
 export const CreateOrder = lazyRetry(() => import('../components/SalesOrderMenu'), 'CreateOrder');
 export const DataSalesOrder = lazyRetry(() => import('../components/SalesOrderMenu'), 'DataSalesOrder');
 export const AplikasiMenu = lazyRetry(() => import('../components/AplikasiMenu'), 'AplikasiMenu');
+export const PengaturanMenu = lazyRetry(() => import('../components/PengaturanMenu'), 'PengaturanMenu');

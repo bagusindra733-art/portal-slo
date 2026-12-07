@@ -8,6 +8,7 @@ import {
   FolderArchive,
   FolderKanban,
   LayoutDashboard,
+  Settings,
   Table2,
   UserCog,
   Users,
@@ -449,6 +450,7 @@ export default function App() {
       icon: Archive,
       badge: (getSignedArchives(db.docArchives, db.proj).length + db.companyDocs.length) || undefined,
     },
+    { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
   ].filter((item) => TAB_ACCESS[db.role].includes(item.id as ActiveTab)) as {
     id: ActiveTab;
     label: string;

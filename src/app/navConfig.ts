@@ -19,6 +19,7 @@ export type ActiveTab =
   | 'rekap-absensi'
   | 'profil'
   | 'aplikasi'
+  | 'pengaturan'
   | 'input-pelanggan'
   | 'data-pelanggan'
   | 'input-penawaran'
@@ -39,15 +40,15 @@ export const PELANGGAN_TABS: ActiveTab[] = [
 /** Menu yang boleh diakses tiap peran (Overview & Inventaris selalu tersedia). */
 export const TAB_ACCESS: Record<UserSession['role'], ActiveTab[]> = {
   // Direktur: review, komentar & TTD Surat Tugas
-  direktur: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', ...PELANGGAN_TABS.filter((t) => t !== 'input-sales-order')],
+  direktur: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', 'pengaturan', ...PELANGGAN_TABS.filter((t) => t !== 'input-sales-order')],
   // Admin: kontrol penuh
-  teknis: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', ...PELANGGAN_TABS],
+  teknis: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', 'pengaturan', ...PELANGGAN_TABS],
   // Marketing: hanya JO & SO (+ pemberitahuan ke Admin di Daftar Pekerjaan)
-  sales: ['panduan', 'overview', 'proyek', 'layanan-slo', 'inventaris', 'profil', 'aplikasi', ...PELANGGAN_TABS],
+  sales: ['panduan', 'overview', 'proyek', 'layanan-slo', 'inventaris', 'profil', 'aplikasi', 'pengaturan', ...PELANGGAN_TABS],
   // PJT: atur leader, review dokumen & laporan
-  pjt: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi'],
+  pjt: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', 'pengaturan'],
   // Tenaga Teknik: ST, JSA, Surat Jalan (langkah alur di Daftar Pekerjaan), laporan
-  inspektor: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi'],
+  inspektor: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', 'pengaturan'],
 };
 
 /**
@@ -152,11 +153,15 @@ export const TAB_META: Record<ActiveTab, { title: string; subtitle: string }> = 
     title: 'APLIKASI',
     subtitle: 'Kumpulan Aplikasi Bantu untuk Pekerjaan Lapangan',
   },
+  pengaturan: {
+    title: 'PENGATURAN',
+    subtitle: 'FAQ, Update Aplikasi & Hubungi Kami',
+  },
 };
 
 export const VALID_TABS: ActiveTab[] = [
   'panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris',
-  'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', ...PELANGGAN_TABS,
+  'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', 'pengaturan', ...PELANGGAN_TABS,
 ];
 export const VALID_DOCS: DocTab[] = ['surat-tugas', 'surat-jalan', 'jsa'];
 

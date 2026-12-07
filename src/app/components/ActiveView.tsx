@@ -15,6 +15,7 @@ import {
   KelolaAkun,
   LayananSlo,
   PanduanMenu,
+  PengaturanMenu,
   ProjectWorkflow,
   RekapAbsensi,
   RekapDokumen,
@@ -170,6 +171,7 @@ export function ActiveView({
 
     {activeTab === 'panduan' && <PanduanMenu role={db.role} />}
     {activeTab === 'aplikasi' && <AplikasiMenu />}
+    {activeTab === 'pengaturan' && <PengaturanMenu role={db.role} onToast={showToast} />}
 
     {PELANGGAN_TABS.includes(activeTab) && (
       <PenjualanBar
