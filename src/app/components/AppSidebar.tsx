@@ -73,7 +73,8 @@ export function AppSidebar({
 
           {/* Primary Navigation */}
           <nav className="grid grid-cols-3 gap-2 lg:block lg:space-y-1">
-            {navItems.map((item) => {
+            {navItems.map((item, index) => {
+              const sudahDiBilahBawah = index < 4; // empat menu pertama sudah ada di bilah tab bawah (HP)
               const Icon = item.icon;
               const isActive = isNavItemActive(item, activeTab);
               return (
@@ -81,7 +82,7 @@ export function AppSidebar({
                 <button
                   type="button"
                   onClick={() => onNavigate(item.id)}
-                  className={`relative w-full flex flex-col lg:flex-row items-center justify-center lg:justify-between px-2 py-3 lg:px-3.5 lg:py-2.5 rounded-xl text-xs lg:text-sm font-medium transition-all ${
+                  className={`${sudahDiBilahBawah ? 'max-lg:hidden ' : ''}relative w-full flex flex-col lg:flex-row items-center justify-center lg:justify-between px-2 py-3 lg:px-3.5 lg:py-2.5 rounded-xl text-xs lg:text-sm font-medium transition-all ${
                     isActive
                       ? 'bg-yellow-400 text-[#0F1E3D] shadow-lg shadow-yellow-400/20 font-semibold'
                       : 'text-slate-300 max-lg:text-slate-600 hover:text-white max-lg:hover:text-slate-900 hover:bg-white/[0.06] max-lg:hover:bg-slate-100'
