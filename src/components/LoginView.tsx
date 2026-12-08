@@ -6,11 +6,9 @@ import {
   biometricSupported,
   biometricUser,
   disableBiometric,
-  enableBiometric,
   readBiometricCredentials,
   BiometricError,
 } from '../services/biometricLogin';
-import { useBackOverlay } from '../utils/backNavigation';
 
 interface LoginViewProps {
   inspectors: Inspector[];
@@ -61,17 +59,6 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
   /** Sidik jari: tersedia di HP ini & sudah diaktifkan. */
   const [bioReady, setBioReady] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
-  /** Login password sudah berhasil; menunggu jawaban "aktifkan sidik jari?". */
-  const [askBio, setAskBio] = useState<{ account: PortalAccount; password: string } | null>(null);
-
-  useBackOverlay(Boolean(askBio), () => {
-    if (askBio) {
-      const acc = askBio.account;
-      setAskBio(null);
-      finishLogin(acc);
-    }
-  });
-
   useEffect(() => {
     try {
       const saved = localStorage.getItem(REMEMBER_KEY);
@@ -113,7 +100,7 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
         // Password sudah diganti / akun dinonaktifkan: data tersimpan tidak berlaku lagi.
         await disableBiometric();
         setBioReady(false);
-        setError('Password berubah. Masuk dengan password, lalu aktifkan sidik jari lagi.');
+        setError('Password berubah. Masuk dengan password, lalu aktifkan lagi biometrik di Pengaturan.');
         setShake(true);
       } else {
         setError(err instanceof Error ? err.message : 'Gagal masuk. Coba lagi.');
@@ -127,22 +114,7 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
     await disableBiometric();
     setBioReady(false);
     setError(null);
-    setInfo('Login sidik jari dimatikan. Masuk dengan password.');
-  };
-
-  const jawabBio = async (aktifkan: boolean) => {
-    const pending = askBio;
-    if (!pending) return;
-    setAskBio(null);
-    if (aktifkan) {
-      try {
-        await enableBiometric(pending.account.username, pending.password);
-      } catch (err) {
-        // Gagal mengaktifkan tidak boleh menghalangi login.
-        window.alert(err instanceof Error ? err.message : 'Gagal mengaktifkan sidik jari.');
-      }
-    }
-    finishLogin(pending.account);
+    setInfo('Masuk dengan biometrik dimatikan. Masuk dengan password.');
   };
 
   const handlePortalSubmit = async (e: React.FormEvent) => {
@@ -157,11 +129,6 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
         else localStorage.removeItem(REMEMBER_KEY);
       } catch {
         /* abaikan */
-      }
-      // Tawarkan sidik jari bila HP mendukung dan akun ini belum diaktifkan.
-      if ((await biometricSupported()) && biometricUser() !== matched.username) {
-        setAskBio({ account: matched, password });
-        return;
       }
       finishLogin(matched);
     } catch (err) {
@@ -257,7 +224,7 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
                 className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-[#1E3A8A] bg-white text-sm font-bold text-[#1E3A8A] transition hover:bg-[#1E3A8A]/5 active:translate-y-px disabled:opacity-60 sm:h-11"
               >
                 <Fingerprint className="h-5 w-5" aria-hidden="true" />
-                {bioBusy ? 'Memeriksa…' : 'Masuk dengan sidik jari'}
+                {bioBusy ? 'Memeriksa…' : 'Masuk dengan biometrik'}
               </button>
               <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                 <span>atau masuk dengan password di bawah</span>
@@ -266,7 +233,7 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
                   onClick={() => void handleMatikanBio()}
                   className="cursor-pointer font-semibold text-slate-600 hover:underline"
                 >
-                  Matikan sidik jari
+                  Matikan biometrik
                 </button>
               </div>
             </div>
@@ -372,42 +339,6 @@ export function LoginView({ onPortalLogin, authError }: LoginViewProps) {
           Design by <span className="font-semibold text-slate-600">Bagus Indra</span>
         </p>
       </main>
-      {askBio && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bio-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center"
-        >
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#1E3A8A]/10 text-[#1E3A8A]">
-              <Fingerprint className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <h2 id="bio-title" className="text-center text-lg font-bold text-slate-900">
-              Mau login pakai sidik jari lain kali?
-            </h2>
-            <p className="mt-2 text-center text-sm text-slate-600">
-              Tinggal tempelkan jari, tanpa mengetik password. Password tetap bisa dipakai kapan saja.
-            </p>
-            <div className="mt-5 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => void jawabBio(true)}
-                className="h-11 cursor-pointer rounded-lg bg-[#1E3A8A] text-sm font-bold text-white hover:bg-[#1B3478]"
-              >
-                Ya, aktifkan
-              </button>
-              <button
-                type="button"
-                onClick={() => void jawabBio(false)}
-                className="h-11 cursor-pointer rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                Nanti saja
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

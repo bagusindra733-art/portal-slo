@@ -1,16 +1,18 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, HelpCircle, Mail, MapPin, MessageCircle, Phone, RefreshCw, Search } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, HelpCircle, Mail, MapPin, MessageCircle, Phone, RefreshCw, Search } from 'lucide-react';
 import { ROLE_LABELS, type Role } from '../types/portal';
 import { FAQ, cariFaq } from '../data/faq';
 import { KONTAK, linkEmail, linkTelepon, linkWhatsApp } from '../constants/kontak';
 import { UpdateAplikasiPanel } from './UpdateAplikasiPanel';
+import { BiometrikSetting } from './BiometrikSetting';
+import { useBackOverlay } from '../utils/backNavigation';
 
 type Bagian = 'faq' | 'update' | 'kontak';
 
-const BAGIAN: { id: Bagian; label: string; pendek: string; icon: typeof HelpCircle }[] = [
-  { id: 'faq', label: 'FAQ', pendek: 'FAQ', icon: HelpCircle },
-  { id: 'update', label: 'Update Aplikasi', pendek: 'Update', icon: RefreshCw },
-  { id: 'kontak', label: 'Hubungi Kami', pendek: 'Kontak', icon: MessageCircle },
+const BAGIAN: { id: Bagian; label: string; deskripsi: string; icon: typeof HelpCircle }[] = [
+  { id: 'faq', label: 'FAQ', deskripsi: 'Pertanyaan yang sering diajukan', icon: HelpCircle },
+  { id: 'update', label: 'Update Aplikasi', deskripsi: 'Periksa dan pasang versi terbaru', icon: RefreshCw },
+  { id: 'kontak', label: 'Hubungi Kami', deskripsi: 'WhatsApp, telepon, email, dan alamat kantor', icon: MessageCircle },
 ];
 
 function FaqPanel() {
@@ -133,39 +135,70 @@ function KontakPanel({ role }: { role: Role }) {
   );
 }
 
-/** Menu Pengaturan: FAQ, Update Aplikasi, dan Hubungi Kami. */
-export function PengaturanMenu({ role }: { role: Role; onToast?: (msg: string) => void }) {
-  const [bagian, setBagian] = useState<Bagian>('faq');
-  return (
-    <div className="space-y-4 max-w-4xl">
-      <div role="tablist" aria-label="Bagian pengaturan" className="grid grid-cols-3 gap-1.5 rounded-2xl bg-white border border-slate-200/80 p-1.5">
-        {BAGIAN.map((b) => {
-          const Icon = b.icon;
-          const on = bagian === b.id;
-          return (
-            <button
-              key={b.id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => setBagian(b.id)}
-              className={`sentuh-kecil min-w-0 inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-14 sm:min-h-0 sm:h-10 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
-                on ? 'bg-[#0F1E3D] text-yellow-300 shadow' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Icon className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate sm:hidden">{b.pendek}</span>
-              <span className="hidden sm:inline whitespace-nowrap">{b.label}</span>
-            </button>
-          );
-        })}
-      </div>
+/** Menu Pengaturan: tampilan daftar. Ketuk baris untuk membuka bagiannya; tombol Kembali menutupnya. */
+export function PengaturanMenu({ role, username, onToast }: { role: Role; username: string; onToast?: (msg: string) => void }) {
+  const [bagian, setBagian] = useState<Bagian | null>(null);
+  useBackOverlay(bagian !== null, () => setBagian(null));
 
-      <div role="tabpanel">
+  if (bagian) {
+    const b = BAGIAN.find((x) => x.id === bagian)!;
+    return (
+      <div className="space-y-4 max-w-4xl">
+        <button
+          type="button"
+          onClick={() => setBagian(null)}
+          className="sentuh-kecil inline-flex items-center gap-1.5 h-10 pr-3 -ml-1 text-sm font-bold text-[#0F1E3D] cursor-pointer"
+        >
+          <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+          Pengaturan
+        </button>
+        <h2 className="font-display text-lg font-extrabold text-slate-900">{b.label}</h2>
         {bagian === 'faq' && <FaqPanel />}
         {bagian === 'update' && <UpdateAplikasiPanel />}
         {bagian === 'kontak' && <KontakPanel role={role} />}
       </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5 max-w-2xl">
+      <section aria-labelledby="set-keamanan">
+        <h2 id="set-keamanan" className="px-1 mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+          Keamanan
+        </h2>
+        <div className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden">
+          <BiometrikSetting username={username} onToast={onToast} />
+        </div>
+      </section>
+
+      <section aria-labelledby="set-bantuan">
+        <h2 id="set-bantuan" className="px-1 mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+          Bantuan &amp; Aplikasi
+        </h2>
+        <ul className="rounded-2xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+          {BAGIAN.map((b) => {
+            const Icon = b.icon;
+            return (
+              <li key={b.id}>
+                <button
+                  type="button"
+                  onClick={() => setBagian(b.id)}
+                  className="sentuh-kecil w-full flex items-center gap-3 px-4 sm:px-5 py-4 text-left cursor-pointer hover:bg-slate-50"
+                >
+                  <span className="w-10 h-10 shrink-0 rounded-xl bg-[#0F1E3D] text-yellow-300 inline-flex items-center justify-center">
+                    <Icon className="w-5 h-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-slate-900">{b.label}</span>
+                    <span className="block mt-0.5 text-xs text-slate-500">{b.deskripsi}</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
     </div>
   );
 }

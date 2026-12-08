@@ -56,9 +56,9 @@ export const FAQ: FaqItem[] = [
   },
   {
     id: 'sidik-jari',
-    tanya: 'Apakah bisa login dengan sidik jari?',
+    tanya: 'Apakah bisa masuk dengan biometrik (sidik jari)?',
     jawab:
-      'Bisa, khusus di aplikasi Android. Setelah login dengan password, aplikasi menawarkan sidik jari (satu akun per HP). Bila password diganti, Anda perlu login dengan password sekali lagi.',
+      'Bisa, khusus di aplikasi Android. Buka menu Pengaturan, lalu geser tombol "Masuk dengan Biometrik" ke ON dan masukkan password sekali (satu akun per HP). Bila password diganti, aktifkan lagi di Pengaturan setelah masuk dengan password.',
   },
   {
     id: 'unduh-pdf',

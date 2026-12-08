@@ -171,7 +171,7 @@ export function ActiveView({
 
     {activeTab === 'panduan' && <PanduanMenu role={db.role} />}
     {activeTab === 'aplikasi' && <AplikasiMenu />}
-    {activeTab === 'pengaturan' && <PengaturanMenu role={db.role} onToast={showToast} />}
+    {activeTab === 'pengaturan' && <PengaturanMenu role={db.role} username={session.username} onToast={showToast} />}
 
     {PELANGGAN_TABS.includes(activeTab) && (
       <PenjualanBar
