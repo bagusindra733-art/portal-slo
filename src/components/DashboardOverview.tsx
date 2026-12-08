@@ -415,6 +415,9 @@ export function DashboardOverview({
   const aktif = items.length - pipeline.selesai;
   const myLangkah = LANGKAH_PERAN[role];
   const bisaPenjualan = AKSES_PENJUALAN.includes(role);
+  // Marketing tidak punya menu Daftar Pekerjaan & Layanan SLO, jadi widget terkait hanya tampil sebagai info (tidak bisa diklik).
+  const bisaPekerjaan = role !== 'sales';
+  const bukaLayanan = bisaPekerjaan ? () => onNavigate('layanan-slo') : undefined;
   const macetTotal = pipeline.langkah.reduce((n, l) => n + l.macet, 0);
   const tindakanTampil = tindakan.slice(0, MAX_TINDAKAN);
   const tindakanSisa = tindakan.length - tindakanTampil.length;
@@ -637,7 +640,7 @@ export function DashboardOverview({
             label="Pekerjaan aktif"
             value={aktif}
             sub={`${pipeline.selesai} sudah selesai`}
-                        onClick={() => bukaDaftar('')}
+            onClick={bisaPekerjaan ? () => bukaDaftar('') : undefined}
           />
           <KpiTile
             label="Perlu tindakan saya"
@@ -655,7 +658,7 @@ export function DashboardOverview({
             label="SLO terbit"
             value={tahap.terbit}
             sub={`dari ${tahap.total} instalasi (${persenTerbit}%)`}
-                        onClick={() => onNavigate('layanan-slo')}
+            onClick={bukaLayanan}
           />
         </div>
       </section>
@@ -753,16 +756,18 @@ export function DashboardOverview({
             <IkonJudul icon={Workflow} cls="bg-yellow-300 text-[#0F1E3D]" />
             Pipeline pekerjaan (6 langkah)
           </h3>
-          <button type="button" onClick={() => bukaDaftar('')} className={LINK}>
-            Daftar Pekerjaan <ArrowUpRight className="w-3.5 h-3.5" />
-          </button>
+          {bisaPekerjaan && (
+            <button type="button" onClick={() => bukaDaftar('')} className={LINK}>
+              Daftar Pekerjaan <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
         <ol className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {pipeline.langkah.map((l) => {
             const mine = myLangkah.includes(l.index);
             // Kuning hanya untuk tahap milik peran ini yang sedang punya pekerjaan; tahap kosong tetap netral.
             const sorot = mine && l.count > 0;
-            const klik = l.index === 0 ? bisaPenjualan : true;
+            const klik = l.index === 0 ? bisaPenjualan : bisaPekerjaan;
             const onClick = () => (l.index === 0 ? onNavigate('data-penawaran') : bukaDaftar(`langkah:${l.index}`));
             const body = (
               <>
@@ -815,7 +820,7 @@ export function DashboardOverview({
         </ol>
         <p className="mt-3 text-xs text-slate-500">
           Langkah 1 menghitung penawaran yang belum dibuatkan Sales Order; langkah 2–6 menghitung pekerjaan.{' '}
-          {pipeline.selesai > 0 && (
+          {pipeline.selesai > 0 && bisaPekerjaan && (
             <button type="button" onClick={() => bukaDaftar('langkah:6')} className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer">
               {pipeline.selesai} pekerjaan sudah selesai (SLO terbit)
             </button>
@@ -842,9 +847,11 @@ export function DashboardOverview({
               <IkonJudul icon={Layers} cls="bg-yellow-300 text-[#0F1E3D]" />
               Instalasi per tahap Layanan SLO
             </h3>
-            <button type="button" onClick={() => onNavigate('layanan-slo')} className={LINK}>
-              Layanan SLO <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
+            {bukaLayanan && (
+              <button type="button" onClick={bukaLayanan} className={LINK}>
+                Layanan SLO <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
           <p className="text-xs text-slate-600 mb-3">
             <b className="text-slate-900 tabular-nums">{tahap.terbit}</b> dari{' '}
@@ -875,8 +882,9 @@ export function DashboardOverview({
                   <li key={t}>
                     <button
                       type="button"
-                      onClick={() => onNavigate('layanan-slo')}
-                      className={`w-full h-full text-left rounded-xl border p-2.5 cursor-pointer hover:border-blue-300 transition ${
+                      onClick={bukaLayanan}
+                      disabled={!bukaLayanan}
+                      className={`w-full h-full text-left rounded-xl border p-2.5 transition ${bukaLayanan ? 'cursor-pointer hover:border-blue-300' : 'cursor-default'} ${
                         sorot
                           ? 'border-yellow-400 bg-yellow-50 ring-1 ring-yellow-300'
                           : t === 'slo_terbit'
@@ -933,9 +941,11 @@ export function DashboardOverview({
           data={sloData}
           layout="split"
           action={
-            <button type="button" onClick={() => onNavigate('layanan-slo')} className={LINK}>
-              Lihat SLO Terbit <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
+            bukaLayanan ? (
+              <button type="button" onClick={bukaLayanan} className={LINK}>
+                Lihat SLO Terbit <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            ) : undefined
           }
         />
       )}

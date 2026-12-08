@@ -42,8 +42,8 @@ export const TAB_ACCESS: Record<UserSession['role'], ActiveTab[]> = {
   direktur: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', ...PELANGGAN_TABS.filter((t) => t !== 'input-sales-order')],
   // Admin: kontrol penuh
   teknis: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', ...PELANGGAN_TABS],
-  // Marketing: hanya JO & SO (+ pemberitahuan ke Admin di Daftar Pekerjaan)
-  sales: ['panduan', 'overview', 'proyek', 'layanan-slo', 'inventaris', 'profil', 'aplikasi', ...PELANGGAN_TABS],
+  // Marketing: hanya Penjualan (Pelanggan, Penawaran, JO & SO). Tanpa Daftar Pekerjaan & Layanan SLO.
+  sales: ['panduan', 'overview', 'inventaris', 'profil', 'aplikasi', ...PELANGGAN_TABS],
   // PJT: atur leader, review dokumen & laporan
   pjt: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi'],
   // Tenaga Teknik: ST, JSA, Surat Jalan (langkah alur di Daftar Pekerjaan), laporan

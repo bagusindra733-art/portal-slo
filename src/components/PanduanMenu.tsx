@@ -19,9 +19,8 @@ const PANDUAN: Record<Role, { judul: string; langkahAnda: number[]; tugas: strin
     tugas: [
       'Buat data Pelanggan, lalu Penawaran, lalu Sales Order.',
       'Setelah Sales Order jadi, pekerjaan otomatis tampil di Admin.',
-      'Pantau posisi pekerjaan di Daftar Pekerjaan (tombol History).',
     ],
-    menu: ['Penjualan', 'Daftar Pekerjaan'],
+    menu: ['Penjualan'],
   },
   teknis: {
     judul: 'Admin',
