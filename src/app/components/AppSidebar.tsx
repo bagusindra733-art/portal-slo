@@ -1,5 +1,5 @@
-import { Fragment } from 'react';
-import { Trophy, X, KeyRound, LogOut } from 'lucide-react';
+import { Fragment, useEffect, useRef } from 'react';
+import { Trophy, KeyRound, LogOut } from 'lucide-react';
 import { ROLE_LABELS, type Role, type UserSession } from '../../types/portal';
 import { Avatar } from '../../components/Avatar';
 import { isNavItemActive, type ActiveTab, type NavItem } from '../navConfig';
@@ -33,6 +33,18 @@ export function AppSidebar({
   onOpenChangePw: () => void;
   onLogout: () => void;
 }) {
+  // Kirim tinggi panel ke CSS (--sheet-h) supaya bilah tab bawah tahu seberapa tinggi harus naik.
+  const panelRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    const kirim = () => document.documentElement.style.setProperty('--sheet-h', `${el.offsetHeight}px`);
+    kirim();
+    const ro = new ResizeObserver(kirim);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   return (
     <>
       {mobileMenuOpen && (
@@ -41,29 +53,17 @@ export function AppSidebar({
           tabIndex={-1}
           aria-label="Tutup menu"
           onClick={() => onCloseMenu()}
-          className="no-print lg:hidden fixed inset-0 z-30 bg-black/55 cursor-default"
+          className="no-print lg:hidden fixed inset-0 z-30 bg-black/40 cursor-default animate-[fadeIn_0.3s_ease-out]"
         />
       )}
       <aside
+        ref={panelRef}
         id="menu-utama"
-        className={`no-print fixed inset-x-0 bottom-0 z-40 flex flex-col w-full max-h-[85dvh] overflow-y-auto overscroll-contain bg-[#0B1221] text-white px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] justify-between rounded-t-3xl border-t border-white/10 shadow-2xl transition-[transform,visibility] duration-200 ease-out ${
+        className={`no-print fixed inset-x-0 bottom-0 z-40 flex flex-col w-full max-h-[85dvh] overflow-y-auto overscroll-contain bg-[#0B1221] max-lg:bg-white text-white max-lg:text-slate-800 px-4 pt-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)] pb-[max(1rem,env(safe-area-inset-bottom))] lg:pt-4 justify-between rounded-t-3xl border-t border-white/10 max-lg:border-slate-200 shadow-2xl transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
           mobileMenuOpen ? 'translate-y-0 visible' : 'translate-y-full invisible'
         } lg:static lg:z-auto lg:translate-y-0 lg:visible lg:w-64 xl:w-68 lg:max-h-none lg:py-6 lg:rounded-none lg:shadow-none lg:shrink-0 lg:border-t-0 lg:border-r-0 lg:sticky lg:top-0 lg:h-dvh lg:self-start`}
       >
         <div>
-          {/* Judul + tombol tutup panel bawah (hanya di HP) */}
-          <div className="lg:hidden flex items-center justify-between mb-3 px-1">
-            <span className="font-display font-extrabold text-sm tracking-tight">Menu</span>
-            <button
-              type="button"
-              onClick={() => onCloseMenu()}
-              aria-label="Tutup menu"
-              className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-white/10 hover:bg-white/15"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
           {/* Brand Header */}
           <button
             type="button"
@@ -97,11 +97,11 @@ export function AppSidebar({
                   className={`relative w-full flex flex-col lg:flex-row items-center justify-center lg:justify-between px-2 py-3 lg:px-3.5 lg:py-2.5 rounded-xl text-xs lg:text-sm font-medium transition-all ${
                     isActive
                       ? 'bg-yellow-400 text-[#0F1E3D] shadow-lg shadow-yellow-400/20 font-semibold'
-                      : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
+                      : 'text-slate-300 max-lg:text-slate-600 hover:text-white max-lg:hover:text-slate-900 hover:bg-white/[0.06] max-lg:hover:bg-slate-100'
                   }`}
                 >
                   <span className="flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3 min-w-0 lg:truncate">
-                    <Icon className={`w-6 h-6 lg:w-4 lg:h-4 shrink-0 ${isActive ? 'text-[#0F1E3D]' : 'text-slate-400'}`} />
+                    <Icon className={`w-6 h-6 lg:w-4 lg:h-4 shrink-0 ${isActive ? 'text-[#0F1E3D]' : 'text-slate-400 max-lg:text-slate-500'}`} />
                     <span className="text-center lg:text-left leading-tight line-clamp-2 lg:truncate">{item.label}</span>
                   </span>
                   {typeof item.badge === 'number' && item.badge > 0 && (
@@ -111,7 +111,7 @@ export function AppSidebar({
                           ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
                           : isActive
                           ? 'bg-[#0F1E3D]/15 text-[#0F1E3D]'
-                          : 'bg-white/10 text-slate-300'
+                          : 'bg-white/10 max-lg:bg-slate-100 text-slate-300 max-lg:text-slate-600'
                       }`}
                     >
                       {item.badge}
@@ -137,7 +137,7 @@ export function AppSidebar({
             </p>
           </div>
 
-          <div role="toolbar" aria-label="Pengaturan" className="flex items-center gap-1 rounded-xl bg-white/[0.04] border border-white/10 p-1">
+          <div role="toolbar" aria-label="Pengaturan" className="flex items-center gap-1 rounded-xl bg-white/[0.04] max-lg:bg-slate-50 border border-white/10 max-lg:border-slate-200 p-1">
             {footerTabs.map((t) => {
               const FIcon = t.icon;
               const on = activeTab === t.id;
@@ -149,7 +149,7 @@ export function AppSidebar({
                   aria-label={t.label}
                   onClick={() => onNavigate(t.id)}
                   className={`flex-1 h-9 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
-                    on ? 'bg-yellow-400 text-[#0F1E3D]' : 'text-slate-300 hover:text-white hover:bg-white/10'
+                    on ? 'bg-yellow-400 text-[#0F1E3D]' : 'text-slate-300 max-lg:text-slate-600 hover:text-white max-lg:hover:text-slate-900 hover:bg-white/10 max-lg:hover:bg-slate-200'
                   }`}
                 >
                   <FIcon className="w-4 h-4" />
@@ -158,19 +158,19 @@ export function AppSidebar({
             })}
           </div>
 
-          <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2.5 flex items-center justify-between gap-2">
+          <div className="rounded-xl bg-white/[0.04] max-lg:bg-slate-50 border border-white/10 max-lg:border-slate-200 px-3 py-2.5 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => onOpenFoto()}
               title="Ubah foto profil"
               aria-label="Ubah foto profil"
-              className="shrink-0 rounded-full ring-2 ring-white/20 hover:ring-white/50 transition-shadow cursor-pointer"
+              className="shrink-0 rounded-full ring-2 ring-white/20 max-lg:ring-slate-200 hover:ring-white/50 max-lg:hover:ring-slate-400 transition-shadow cursor-pointer"
             >
               <Avatar nama={session.name} fotoUrl={session.photoURL} className="w-9 h-9" teksClassName="text-xs" />
             </button>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-white truncate">{session.name}</div>
-              <div className="text-xs text-slate-400 truncate">
+              <div className="text-xs font-semibold text-white max-lg:text-slate-800 truncate">{session.name}</div>
+              <div className="text-xs text-slate-400 max-lg:text-slate-500 truncate">
                 {ROLE_LABELS[role]}
               </div>
             </div>
@@ -179,7 +179,7 @@ export function AppSidebar({
               onClick={() => onOpenChangePw()}
               title="Ganti Password"
               aria-label="Ganti password"
-              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+              className="p-2 rounded-lg text-slate-300 max-lg:text-slate-600 hover:text-white max-lg:hover:text-slate-900 hover:bg-white/10 max-lg:hover:bg-slate-100 transition-colors shrink-0"
             >
               <KeyRound className="w-4 h-4" />
             </button>
@@ -188,7 +188,7 @@ export function AppSidebar({
               onClick={onLogout}
               title="Keluar / Ganti Akun"
               aria-label="Keluar atau ganti akun"
-              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+              className="p-2 rounded-lg text-slate-300 max-lg:text-slate-600 hover:text-white max-lg:hover:text-slate-900 hover:bg-white/10 max-lg:hover:bg-slate-100 transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>

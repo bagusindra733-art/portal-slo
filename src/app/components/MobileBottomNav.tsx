@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu } from 'lucide-react';
+import { LayoutGrid, X } from 'lucide-react';
 import { isNavItemActive, type ActiveTab, type NavItem } from '../navConfig';
 
 // Jenis <input> yang tidak memunculkan keyboard di HP.
@@ -33,7 +33,7 @@ function useSedangMengetik(): boolean {
   return mengetik;
 }
 
-// Bilah tab bawah (HP): empat menu utama + tombol Menu yang membuka panel dari bawah. Menu lain ada di panel itu.
+// Bilah tab bawah (HP): empat menu utama + tombol Lainnya yang membuka panel putih dari bawah. Menu lain ada di panel itu.
   const NAMA_PENDEK: Record<string, string> = { 'Daftar Pekerjaan': 'Pekerjaan', 'Layanan SLO': 'Layanan' };
 
 export function MobileBottomNav({
@@ -42,21 +42,31 @@ export function MobileBottomNav({
   mobileMenuOpen,
   onNavigate,
   onOpenMenu,
+  onCloseMenu,
 }: {
   navItems: NavItem[];
   activeTab: ActiveTab;
   mobileMenuOpen: boolean;
   onNavigate: (tab: string) => void;
   onOpenMenu: () => void;
+  onCloseMenu: () => void;
 }) {
   const isNavActive = (item: { id: ActiveTab; label: string }) => isNavItemActive(item, activeTab);
   const sedangMengetik = useSedangMengetik();
   const bottomNavItems = navItems.slice(0, 4);
-  const bottomNavMoreActive = !bottomNavItems.some(isNavActive);
+  const bottomNavMoreActive = mobileMenuOpen || !bottomNavItems.some(isNavActive);
   return (
     <nav
       aria-label="Menu utama"
-      className={`no-print lg:hidden fixed bottom-0 inset-x-0 z-30 ${sedangMengetik ? 'hidden' : 'flex'} bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)]`}
+      // Saat panel "Lainnya" terbuka, bilah ini naik mulus ke tepi atas panel (tinggi panel dikirim lewat --sheet-h).
+      style={{
+        transform: mobileMenuOpen
+          ? 'translateY(calc(-1 * (var(--sheet-h, 0px) - 3.5rem - env(safe-area-inset-bottom))))'
+          : 'translateY(0)',
+      }}
+      className={`no-print lg:hidden fixed bottom-0 inset-x-0 z-[45] ${sedangMengetik ? 'hidden' : 'flex'} bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)] transition-[transform,border-radius,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none will-change-transform ${
+        mobileMenuOpen ? 'rounded-t-3xl border-transparent shadow-[0_-8px_24px_-12px_rgba(15,30,61,0.25)]' : ''
+      }`}
     >
       {bottomNavItems.map((item) => {
         const Icon = item.icon;
@@ -86,16 +96,28 @@ export function MobileBottomNav({
       })}
       <button
         type="button"
-        onClick={() => onOpenMenu()}
+        onClick={() => (mobileMenuOpen ? onCloseMenu() : onOpenMenu())}
         aria-controls="menu-utama"
         aria-expanded={mobileMenuOpen}
+        aria-label={mobileMenuOpen ? 'Tutup menu lainnya' : 'Buka menu lainnya'}
         className={`sentuh-kecil relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 min-h-14 px-1 pt-2 pb-1.5 text-xs font-semibold transition-colors ${
           bottomNavMoreActive ? 'text-[#1E3A8A]' : 'text-slate-500 active:text-slate-800'
         }`}
       >
         {bottomNavMoreActive && <span className="absolute top-0 inset-x-4 h-1 rounded-b-full bg-yellow-400" />}
-        <Menu className="w-5 h-5" />
-        <span className="leading-none">Menu</span>
+        <span className="relative w-5 h-5">
+          <LayoutGrid
+            className={`absolute inset-0 w-5 h-5 transition-all duration-300 motion-reduce:transition-none ${
+              mobileMenuOpen ? 'opacity-0 rotate-90 scale-50' : 'opacity-100 rotate-0 scale-100'
+            }`}
+          />
+          <X
+            className={`absolute inset-0 w-5 h-5 transition-all duration-300 motion-reduce:transition-none ${
+              mobileMenuOpen ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-50'
+            }`}
+          />
+        </span>
+        <span className="leading-none">{mobileMenuOpen ? 'Tutup' : 'Lainnya'}</span>
       </button>
     </nav>
   );

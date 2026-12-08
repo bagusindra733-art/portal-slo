@@ -523,6 +523,7 @@ export default function App() {
           mobileMenuOpen={mobileMenuOpen}
           onNavigate={handleNavigate}
           onOpenMenu={() => setMobileMenuOpen(true)}
+          onCloseMenu={() => setMobileMenuOpen(false)}
         />
       )}
 

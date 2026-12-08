@@ -917,3 +917,9 @@
     transition: none !important;
   }
 }
+
+/* Tirai gelap di belakang panel "Lainnya" (HP) memudar masuk mengikuti gerak naik panel. */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
