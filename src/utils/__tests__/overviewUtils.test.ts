@@ -187,15 +187,15 @@ describe('Marketing', () => {
   ];
   const records = [rec({ id: 'r', penawaranId: '3' })];
 
-  it('penawaranBerjalan: bukan rejected dan belum jadi Sales Order', () => {
-    expect(penawaranBerjalan(list, records).map((x) => x.id)).toEqual(['1', '2', '5']);
+  it('penawaranBerjalan: menunggu tanda tangan dan revisi tetap berjalan sampai menjadi Sales Order', () => {
+    expect(penawaranBerjalan(list, records).map((x) => x.id)).toEqual(['1', '2', '4', '5']);
   });
 
-  it('tindakanMarketing: draft → kirim, submit/approved belum PO → Buat PO', () => {
+  it('tindakanMarketing: draft/revisi perlu dikirim, hanya yang sudah disahkan dapat dibuatkan PO', () => {
     const t = tindakanMarketing(list, records, NOW);
     expect(t.map((x) => [x.key, x.aksi])).toEqual([
       ['pw-1', 'Selesaikan & kirim penawaran'],
-      ['pw-2', 'Buat PO'],
+      ['pw-4', 'Revisi & kirim ulang penawaran'],
       ['pw-5', 'Buat PO'],
     ]);
   });

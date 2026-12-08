@@ -5,12 +5,14 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  CheckCircle2,
   Download,
   Edit3,
   Eye,
   Loader2,
   Printer,
   Search,
+  RotateCcw,
   Trash2,
   Upload,
   X,
@@ -22,6 +24,7 @@ import {
   MAX_FILE_BYTES,
   Pelanggan,
   Project,
+  Role,
   SuratPenawaran,
 } from '../types/portal';
 import { WorkOrderModal } from './WorkOrderDoc';
@@ -48,7 +51,9 @@ import {
   formatFileSize,
   getPelanggan,
   isoToday,
+  findSignature,
 } from '../utils/portalUtils';
+import { approvalStatusSalesOrder, isSelectedSigner, labelApprovalStatus } from '../utils/salesApproval';
 
 const inputCls =
   'w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-not-allowed';
@@ -320,6 +325,7 @@ interface FormProps {
   /** Semua Sales Order (untuk nomor PO otomatis dan cek nomor kembar). */
   records: JoSoRecord[];
   pelanggan: Pelanggan[];
+  userName: string;
   onSave: (rec: JoSoRecord) => void;
   onBack: () => void;
   onToast: (msg: string) => void;
@@ -327,7 +333,7 @@ interface FormProps {
   readOnly?: boolean;
 }
 
-function SalesOrderForm({ mode, record, records, pelanggan, onSave, onBack, onToast, readOnly = false }: FormProps) {
+function SalesOrderForm({ mode, record, records, pelanggan, userName, onSave, onBack, onToast, readOnly = false }: FormProps) {
   const [tab, setTab] = useState<TabKey>('penawaran');
   const [rec, setRec] = useState<JoSoRecord>(record);
   const [docName, setDocName] = useState('');
@@ -460,7 +466,7 @@ function SalesOrderForm({ mode, record, records, pelanggan, onSave, onBack, onTo
     onToast(msg);
   };
 
-  const handleSave = async () => {
+  const handleSave = async (approvalStatus: 'draft' | 'submitted') => {
     if (saving) return;
     if (!rec.poDate) return gagal('po', 'PO Date wajib diisi');
     // Nomor PO yang diedit tetap. Nomor PO BARU diambil dari server di langkah terakhir (setelah semua
@@ -498,7 +504,23 @@ function SalesOrderForm({ mode, record, records, pelanggan, onSave, onBack, onTo
     hapusRef.current.forEach((id) => void deleteVaultFile(id));
     hapusRef.current = [];
     baruRef.current = [];
-    onSave({ ...rec, poNo, dp, title: rec.title.trim(), paymentTerm: rec.paymentTerm.trim(), updatedAt: new Date().toISOString() });
+    const now = new Date().toISOString();
+    onSave({
+      ...rec,
+      poNo,
+      dp,
+      title: rec.title.trim(),
+      paymentTerm: rec.paymentTerm.trim(),
+      approvalStatus,
+      approvalSubmittedAt: approvalStatus === 'submitted' ? now : undefined,
+      approvalSubmittedBy: approvalStatus === 'submitted' ? userName : undefined,
+      approvalSignedBy: undefined,
+      approvalSignedAt: undefined,
+      approvalReturnedBy: undefined,
+      approvalReturnedAt: undefined,
+      approvalNote: undefined,
+      updatedAt: now,
+    });
   };
 
   const actions = (
@@ -507,9 +529,14 @@ function SalesOrderForm({ mode, record, records, pelanggan, onSave, onBack, onTo
         Back
       </button>
       {!readOnly && (
-        <button type="button" onClick={() => void handleSave()} disabled={saving} className={`${btnViolet} disabled:opacity-60`}>
-          {saving ? 'Menyimpan…' : 'Save'}
-        </button>
+        <>
+          <button type="button" onClick={() => void handleSave('draft')} disabled={saving} className={`${btnCyan} disabled:opacity-60`}>
+            Simpan Draft
+          </button>
+          <button type="button" onClick={() => void handleSave('submitted')} disabled={saving} className={`${btnViolet} disabled:opacity-60`}>
+            {saving ? 'Menyimpan…' : 'Kirim untuk Pengesahan'}
+          </button>
+        </>
       )}
     </div>
   );
@@ -883,12 +910,13 @@ interface CreateOrderProps {
   penawaran: SuratPenawaran[];
   pelanggan: Pelanggan[];
   salesOrders: JoSoRecord[];
+  userName: string;
   /** Simpan Sales Order baru; setelah itu pemanggil membuka Data Sales Order. */
   onSave: (rec: JoSoRecord) => void;
   onToast: (msg: string) => void;
 }
 
-export function CreateOrder({ penawaran, pelanggan, salesOrders, onSave, onToast }: CreateOrderProps) {
+export function CreateOrder({ penawaran, pelanggan, salesOrders, userName, onSave, onToast }: CreateOrderProps) {
   const [draft, setDraft] = useState<JoSoRecord | null>(null);
 
   useBackOverlay(Boolean(draft), () => setDraft(null));
@@ -909,6 +937,7 @@ export function CreateOrder({ penawaran, pelanggan, salesOrders, onSave, onToast
         record={draft}
         records={salesOrders}
         pelanggan={pelanggan}
+        userName={userName}
         onSave={onSave}
         onBack={() => setDraft(null)}
         onToast={onToast}
@@ -933,7 +962,7 @@ export function CreateOrder({ penawaran, pelanggan, salesOrders, onSave, onToast
         { key: 'nomor', label: 'No Penawaran', sortVal: (r) => r.p.noPenawaran, render: (r) => r.p.noPenawaran, nowrap: true },
       ]}
       searchText={(r) => [r.p.noPenawaran, r.vendor, tglPanjang(r.p.tanggal), r.p.perihal].join(' ')}
-      emptyText="Belum ada penawaran yang siap dibuatkan PO. Penawaran berstatus submit atau approved muncul di sini."
+      emptyText="Belum ada penawaran yang disahkan Direktur. Hanya penawaran bertanda tangan yang dapat dibuatkan PO."
       minWidth={720}
       renderAction={(r) => (
         <button type="button" onClick={() => startCreate(r.p)} className={`${btnViolet} h-9 shadow-md`}>
@@ -953,8 +982,12 @@ interface DataSalesOrderProps {
   pelanggan: Pelanggan[];
   projects: Project[];
   signatures?: Record<string, string>;
+  role: Role;
+  userName: string;
   onSave: (rec: JoSoRecord) => void;
   onDelete: (id: string) => void;
+  onApprove: (id: string) => void;
+  onReturn: (id: string, note: string) => void;
   onToast: (msg: string) => void;
   /** Hanya lihat (Direktur): tidak bisa mengubah atau menghapus. */
   readOnly?: boolean;
@@ -962,7 +995,10 @@ interface DataSalesOrderProps {
   toolbarAction?: ReactNode;
 }
 
-export function DataSalesOrder({ records, pelanggan, signatures, onSave, onDelete, onToast, readOnly = false, toolbarAction }: DataSalesOrderProps) {
+export function DataSalesOrder({
+  records, pelanggan, signatures, role, userName, onSave, onDelete, onApprove, onReturn,
+  onToast, readOnly = false, toolbarAction,
+}: DataSalesOrderProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [printId, setPrintId] = useState<string | null>(null);
 
@@ -991,6 +1027,7 @@ export function DataSalesOrder({ records, pelanggan, signatures, onSave, onDelet
         record={editing}
         records={records}
         pelanggan={pelanggan}
+        userName={userName}
         onSave={(rec) => {
           onSave(rec);
           setEditingId(null);
@@ -1003,6 +1040,34 @@ export function DataSalesOrder({ records, pelanggan, signatures, onSave, onDelet
   }
 
   const printRec = printId ? records.find((r) => r.id === printId) : undefined;
+  const approvalLabel = (record: JoSoRecord) => labelApprovalStatus(approvalStatusSalesOrder(record));
+  const canPrint = (record: JoSoRecord) => approvalStatusSalesOrder(record) === 'approved';
+  const signActions = (record: JoSoRecord) => {
+    if (approvalStatusSalesOrder(record) !== 'submitted' || role !== 'direktur') return null;
+    const signer = record.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama;
+    if (!isSelectedSigner(userName, signer)) {
+      return <span className="text-xs text-slate-500">Menunggu {signer}</span>;
+    }
+    return (
+      <>
+        {findSignature(signatures, signer) ? (
+          <button type="button" onClick={() => onApprove(record.id)} className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Tanda Tangani
+          </button>
+        ) : <span className="text-xs text-amber-700">TTD belum tersedia di Database TTD</span>}
+        <button
+          type="button"
+          onClick={() => {
+            const note = window.prompt('Catatan revisi untuk Marketing:')?.trim();
+            if (note) onReturn(record.id, note);
+          }}
+          className="inline-flex h-8 items-center gap-1 rounded-lg bg-amber-500 px-2.5 text-xs font-semibold text-white"
+        >
+          <RotateCcw className="h-3.5 w-3.5" /> Kembalikan
+        </button>
+      </>
+    );
+  };
 
   return (
     <>
@@ -1021,7 +1086,22 @@ export function DataSalesOrder({ records, pelanggan, signatures, onSave, onDelet
         minWidth={900}
         toolbarAction={toolbarAction}
         renderAction={(x) => (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-col items-start gap-2">
+            <span className="text-xs font-semibold text-slate-600">
+              {approvalLabel(x.r)} · Pengesah: {x.r.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama}
+            </span>
+            {x.r.approvalSignedBy && x.r.approvalSignedAt && (
+              <span className="text-xs text-emerald-700">
+                Ditandatangani {x.r.approvalSignedBy} · {new Date(x.r.approvalSignedAt).toLocaleDateString('id-ID')}
+              </span>
+            )}
+            {x.r.approvalReturnedBy && x.r.approvalReturnedAt && (
+              <span className="text-xs text-amber-700">
+                Dikembalikan {x.r.approvalReturnedBy} · {new Date(x.r.approvalReturnedAt).toLocaleDateString('id-ID')}
+              </span>
+            )}
+            {x.r.approvalNote && <span className="text-xs text-amber-700">{x.r.approvalNote}</span>}
+            <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               title={readOnly ? 'Lihat' : 'Ubah'}
@@ -1049,13 +1129,16 @@ export function DataSalesOrder({ records, pelanggan, signatures, onSave, onDelet
             )}
             <button
               type="button"
-              title="Cetak Work Order"
+              title={canPrint(x.r) ? 'Cetak Work Order' : 'Menunggu pengesahan sebelum dicetak'}
               aria-label={`Cetak ${x.r.poNo}`}
+              disabled={!canPrint(x.r)}
               onClick={() => setPrintId(x.r.id)}
-              className={`${iconBtn} bg-gradient-to-br from-cyan-500 to-sky-400`}
+              className={`${iconBtn} bg-gradient-to-br from-cyan-500 to-sky-400 disabled:opacity-40 disabled:cursor-not-allowed`}
             >
               <Printer className="w-4 h-4" />
             </button>
+            {signActions(x.r)}
+            </div>
           </div>
         )}
       />

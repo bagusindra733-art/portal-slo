@@ -100,6 +100,10 @@ export function ActiveView({
     handleDuplicatePenawaran,
     handleSaveSalesOrder,
     handleDeleteSalesOrder,
+    handleApprovePenawaran,
+    handleReturnPenawaran,
+    handleApproveSalesOrder,
+    handleReturnSalesOrder,
     handleAddPelangganQuick,
   } = salesActions;
   const {
@@ -197,6 +201,7 @@ export function ActiveView({
         key={editingPenawaranId ?? 'baru'}
         records={db.suratPenawaran}
         pelanggan={db.pelanggan}
+        userName={session.name}
         editingId={editingPenawaranId}
         onSave={handleSavePenawaran}
         onAddPelanggan={handleAddPelangganQuick}
@@ -207,16 +212,21 @@ export function ActiveView({
 
     {activeTab === 'data-penawaran' && (
       <DataPenawaran
-        toolbarAction={<TombolTambah label="Buat Penawaran" onClick={() => handleNavigate('input-penawaran')} />}
+        toolbarAction={db.role !== 'direktur' ? <TombolTambah label="Buat Penawaran" onClick={() => handleNavigate('input-penawaran')} /> : undefined}
         records={db.suratPenawaran}
         pelanggan={db.pelanggan}
         signatures={db.signatures}
+        role={db.role}
+        userName={session.name}
+        readOnly={db.role === 'direktur'}
         onEdit={(id) => {
           setEditingPenawaranId(id);
           setActiveTab('input-penawaran');
         }}
         onDelete={handleDeletePenawaran}
         onDuplicate={(id) => void handleDuplicatePenawaran(id)}
+        onApprove={handleApprovePenawaran}
+        onReturn={handleReturnPenawaran}
         onToast={showToast}
       />
     )}
@@ -226,6 +236,7 @@ export function ActiveView({
         penawaran={db.suratPenawaran}
         pelanggan={db.pelanggan}
         salesOrders={db.joSoRecords}
+        userName={session.name}
         onSave={(rec) => handleSaveSalesOrder(rec, true)}
         onToast={showToast}
       />
@@ -243,8 +254,12 @@ export function ActiveView({
         pelanggan={db.pelanggan}
         projects={db.proj}
         signatures={db.signatures}
+        role={db.role}
+        userName={session.name}
         onSave={(rec) => handleSaveSalesOrder(rec, false)}
         onDelete={handleDeleteSalesOrder}
+        onApprove={handleApproveSalesOrder}
+        onReturn={handleReturnSalesOrder}
         onToast={showToast}
       />
     )}

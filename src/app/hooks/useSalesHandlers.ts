@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
-import type { AppDatabaseState, JoSoRecord, Pelanggan, SuratPenawaran } from '../../types/portal';
-import { isoToday, syncJoSoToProject } from '../../utils/portalUtils';
+import { DOC_CONFIG, type AppDatabaseState, type JoSoRecord, type Pelanggan, type SuratPenawaran } from '../../types/portal';
+import { findSignature, isoToday, syncJoSoToProject } from '../../utils/portalUtils';
+import { approvalStatusPenawaran, approvalStatusSalesOrder, isSelectedSigner } from '../../utils/salesApproval';
 import { formatNoPenawaran, newId, sinkronKlasifikasiDariPenawaran, suggestNoPenawaran, tahunBulanDari } from '../../utils/penawaranUtils';
 import { ambilNomorBebas } from '../../services/nomorApi';
 import type { DocTab } from '../../components/DocEditorSuite';
@@ -9,6 +10,7 @@ import type { ActiveTab, AlurRowState } from '../navConfig';
 /** Aksi menu Penjualan: Pelanggan, Penawaran, Sales Order (dan rekap JO/SO di baliknya). */
 export function useSalesHandlers({
   db,
+  userName,
   setDb,
   showToast,
   handleNavigate,
@@ -21,6 +23,7 @@ export function useSalesHandlers({
   setMobileMenuOpen,
 }: {
   db: AppDatabaseState;
+  userName: string;
   setDb: Dispatch<SetStateAction<AppDatabaseState>>;
   showToast: (msg: string, ms?: number) => void;
   handleNavigate: (tab: string) => void;
@@ -143,6 +146,14 @@ export function useSalesHandlers({
       tanggal: today,
       noPenawaran: noBaru,
       status: 'draft',
+      approvalStatus: 'draft',
+      approvalSubmittedAt: undefined,
+      approvalSubmittedBy: undefined,
+      approvalSignedBy: undefined,
+      approvalSignedAt: undefined,
+      approvalReturnedBy: undefined,
+      approvalReturnedAt: undefined,
+      approvalNote: undefined,
       items: src.items.map((it) => ({ ...it, id: newId('pit') })),
       createdAt: now,
       updatedAt: now,
@@ -169,6 +180,118 @@ export function useSalesHandlers({
     showToast('Sales Order dihapus');
   };
 
+  const signerCanAct = (name: string | undefined, requireSignature = true) => {
+    if (db.role !== 'direktur') {
+      showToast('Hanya Direktur yang dapat mengesahkan dokumen');
+      return false;
+    }
+    if (!name || !DOC_CONFIG.penandatangan.some((p) => p.nama === name) || !isSelectedSigner(userName, name)) {
+      showToast('Akun Direktur tidak sesuai dengan penandatangan yang dipilih');
+      return false;
+    }
+    if (requireSignature && !findSignature(db.signatures, name)) {
+      showToast('TTD penandatangan belum tersedia di Database TTD');
+      return false;
+    }
+    return true;
+  };
+
+  const handleApprovePenawaran = (id: string) => {
+    const record = db.suratPenawaran.find((r) => r.id === id);
+    if (!record || approvalStatusPenawaran(record) !== 'submitted') {
+      showToast('Penawaran tidak sedang menunggu pengesahan');
+      return;
+    }
+    const signer = record.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama;
+    if (!signerCanAct(signer)) return;
+    const now = new Date().toISOString();
+    setDb((prev) => ({
+      ...prev,
+      suratPenawaran: prev.suratPenawaran.map((r) =>
+        r.id === id
+          ? {
+              ...r, status: 'approved', approvalStatus: 'approved', approvalSignedBy: userName,
+              approvalSignedAt: now, approvalReturnedBy: undefined, approvalReturnedAt: undefined,
+              approvalNote: undefined, updatedAt: now,
+            }
+          : r,
+      ),
+    }));
+    showToast('Penawaran ditandatangani dan dikirim kembali ke Marketing');
+  };
+
+  const handleReturnPenawaran = (id: string, note: string) => {
+    const record = db.suratPenawaran.find((r) => r.id === id);
+    if (!record || approvalStatusPenawaran(record) !== 'submitted') {
+      showToast('Penawaran tidak sedang menunggu pengesahan');
+      return;
+    }
+    const signer = record.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama;
+    if (!signerCanAct(signer, false)) return;
+    if (!note.trim()) return showToast('Catatan revisi wajib diisi');
+    const now = new Date().toISOString();
+    setDb((prev) => ({
+      ...prev,
+      suratPenawaran: prev.suratPenawaran.map((r) =>
+        r.id === id
+          ? {
+              ...r, status: 'rejected', approvalStatus: 'revision', approvalReturnedBy: userName,
+              approvalReturnedAt: now, approvalNote: note.trim(), updatedAt: now,
+            }
+          : r,
+      ),
+    }));
+    showToast('Penawaran dikembalikan ke Marketing untuk revisi');
+  };
+
+  const handleApproveSalesOrder = (id: string) => {
+    const record = db.joSoRecords.find((r) => r.id === id);
+    if (!record || approvalStatusSalesOrder(record) !== 'submitted') {
+      showToast('Sales Order tidak sedang menunggu pengesahan');
+      return;
+    }
+    const signer = record.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama;
+    if (!signerCanAct(signer)) return;
+    const now = new Date().toISOString();
+    setDb((prev) => ({
+      ...prev,
+      joSoRecords: prev.joSoRecords.map((r) =>
+        r.id === id
+          ? {
+              ...r, approvalStatus: 'approved', approvalSignedBy: userName,
+              approvalSignedAt: now, approvalReturnedBy: undefined, approvalReturnedAt: undefined,
+              approvalNote: undefined, updatedAt: now,
+            }
+          : r,
+      ),
+    }));
+    showToast('Sales Order ditandatangani dan dikirim kembali ke Marketing');
+  };
+
+  const handleReturnSalesOrder = (id: string, note: string) => {
+    const record = db.joSoRecords.find((r) => r.id === id);
+    if (!record || approvalStatusSalesOrder(record) !== 'submitted') {
+      showToast('Sales Order tidak sedang menunggu pengesahan');
+      return;
+    }
+    const signer = record.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama;
+    if (!signerCanAct(signer, false)) return;
+    if (!note.trim()) return showToast('Catatan revisi wajib diisi');
+    const now = new Date().toISOString();
+    setDb((prev) => ({
+      ...prev,
+      joSoRecords: prev.joSoRecords.map((r) =>
+        r.id === id
+          ? {
+              ...r, approvalStatus: 'revision', approvalReturnedBy: userName,
+              approvalReturnedAt: now, approvalNote: note.trim(), updatedAt: now,
+            }
+          : r,
+      ),
+    }));
+    showToast('Sales Order dikembalikan ke Marketing untuk revisi');
+  };
+
   const handleAddPelangganQuick = (rec: Pelanggan) => {
     setDb((prev) => ({ ...prev, pelanggan: [...prev.pelanggan, rec] }));
   };
@@ -183,6 +306,10 @@ export function useSalesHandlers({
     handleDuplicatePenawaran,
     handleSaveSalesOrder,
     handleDeleteSalesOrder,
+    handleApprovePenawaran,
+    handleReturnPenawaran,
+    handleApproveSalesOrder,
+    handleReturnSalesOrder,
     handleAddPelangganQuick,
   };
 }

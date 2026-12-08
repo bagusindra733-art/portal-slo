@@ -61,6 +61,13 @@ Menu **Dokumen** (tab **Rekap Dokumen** dan tab **Inventaris Perusahaan**). Tab 
 - Status penawaran memakai label Indonesia; **DP (%)** menampilkan nominal Rp dan mengisi **Payment Term** otomatis.
 - Data lama otomatis diurai saat dibuka (nama dari teks lama, kota dari proyek terkait bila ada).
 
+## Pengesahan Penawaran & Sales Order
+
+- Marketing dapat menyimpan Penawaran/Sales Order sebagai **Draft** atau **Kirim untuk Pengesahan**. Dokumen diajukan kepada penandatangan yang dipilih: **Direktur — Nur Mahmula, SE** atau **Direktur Utama — Ir. S. Djoko Purwanto, MMT**.
+- Akun Direktur yang namanya sama dengan penandatangan pilihan meninjau dokumen di daftar Penawaran atau Sales Order. Direktur dapat **Tanda Tangani** atau **Kembalikan** dengan catatan revisi. Tanda tangan memakai gambar pada **Database TTD**.
+- Marketing melihat status dan catatan revisi di daftar yang sama. Tombol cetak/PDF hanya aktif setelah dokumen disahkan; setelah Penawaran disahkan, barulah Penawaran muncul di **Create Order**.
+- Sales Order yang baru dibuat dari Penawaran yang disahkan tetap perlu diajukan dan disahkan tersendiri sebelum Work Order dapat dicetak.
+
 ## Work Order (Revisi_10)
 
 - Dari data JO/SO otomatis dibuat dokumen **Work Order** (A4) lengkap: kop PT Sabda Duta Paramitha, data pelanggan (Nama, NPWP, Alamat), No PO, Tanggal, Kontak Personal, tabel Uraian/Jumlah, Sub Total, PPN, Total, blok Approved By / Agree By (Direktur), catatan pembayaran, rekening bank, dan NB.

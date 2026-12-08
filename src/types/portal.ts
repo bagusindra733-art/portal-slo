@@ -517,6 +517,14 @@ export interface JoSoRecord extends KlasifikasiInstalasiFields {
   catatanWo?: string;
   /** Penandatangan Work Order (salah satu dari DOC_CONFIG.penandatangan). Kosong = Direktur (Nur Mahmula, SE). */
   penandatangan?: string;
+  approvalStatus?: SalesApprovalStatus;
+  approvalSubmittedAt?: string;
+  approvalSubmittedBy?: string;
+  approvalSignedBy?: string;
+  approvalSignedAt?: string;
+  approvalReturnedBy?: string;
+  approvalReturnedAt?: string;
+  approvalNote?: string;
   /** ID surat penawaran asal (menu Sales Order → Create Order). */
   penawaranId?: string;
   jenisInstalasiPenawaran: string;
@@ -611,6 +619,14 @@ export interface SuratPenawaran extends KlasifikasiInstalasiFields {
   up?: string;
   /** Nama penandatangan surat (salah satu dari DOC_CONFIG.penandatangan). */
   penandatangan?: string;
+  approvalStatus?: SalesApprovalStatus;
+  approvalSubmittedAt?: string;
+  approvalSubmittedBy?: string;
+  approvalSignedBy?: string;
+  approvalSignedAt?: string;
+  approvalReturnedBy?: string;
+  approvalReturnedAt?: string;
+  approvalNote?: string;
   tanggalPermintaan: string;
   pelangganId: string;
   /** Salinan nama pelanggan saat disimpan (tetap tampil bila pelanggan dihapus). */
@@ -632,7 +648,7 @@ export interface SuratPenawaran extends KlasifikasiInstalasiFields {
   updatedAt: string;
 }
 
-export const PENAWARAN_STATUS_OPTIONS = ['draft', 'submit', 'approved', 'rejected'];
+export type SalesApprovalStatus = 'draft' | 'submitted' | 'approved' | 'revision';
 export const PENAWARAN_PPN_OPTIONS = ['PPN', 'Non PPN'];
 
 export interface AppDatabaseState {

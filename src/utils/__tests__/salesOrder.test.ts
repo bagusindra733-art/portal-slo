@@ -41,15 +41,16 @@ describe('suggestNoPO', () => {
 });
 
 describe('penawaranSiapPO', () => {
-  it('hanya submit/approved yang belum menjadi Sales Order', () => {
+  it('hanya penawaran yang disahkan dan belum menjadi Sales Order', () => {
     const list = [
       pnw({ id: 'a', status: 'submit' }),
       pnw({ id: 'b', status: 'draft', noPenawaran: 'b' }),
       pnw({ id: 'c', status: 'approved', noPenawaran: 'c' }),
       pnw({ id: 'd', status: 'rejected', noPenawaran: 'd' }),
+      pnw({ id: 'e', status: 'submit', approvalStatus: 'approved', noPenawaran: 'e' }),
     ];
     const hasil = penawaranSiapPO(list, [{ penawaranId: 'c', noPenawaran: 'c' }]);
-    expect(hasil.map((p) => p.id)).toEqual(['a']);
+    expect(hasil.map((p) => p.id)).toEqual(['e']);
   });
 });
 
@@ -63,6 +64,7 @@ describe('salesOrderDariPenawaran', () => {
     expect(so.items[0]).toMatchObject({ itemName: 'SLO PLTD 1 x 750 kVA', price: 9500000, qty: 1 });
     expect(so.kontakNama).toBe('Budi');
     expect(so.penandatangan).toBe('Nur Mahmula, SE');
+    expect(so.approvalStatus).toBe('draft');
   });
   it('Non PPN → ppnRate 0', () => {
     const so = salesOrderDariPenawaran(pnw({ ppn: 'Non PPN' }), undefined, [], 'X', '2026-07-28');

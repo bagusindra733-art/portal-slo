@@ -18,6 +18,7 @@ import {
   reportsOfInstalasi,
   type InstalasiRow,
 } from './portalUtils';
+import { approvalStatusPenawaran } from './salesApproval';
 
 type Role = UserSession['role'];
 
@@ -139,10 +140,10 @@ export interface PipelineLangkah {
   macet: number;
 }
 
-/** Penawaran yang masih berjalan dan belum dibuatkan Sales Order (langkah 1: Marketing). */
+/** Penawaran yang belum dibuatkan Sales Order, termasuk yang menunggu TTD atau perlu revisi. */
 export function penawaranBerjalan(penawaran: SuratPenawaran[], records: JoSoRecord[]): SuratPenawaran[] {
   const sudahPo = new Set(records.map((r) => r.penawaranId).filter(Boolean));
-  return penawaran.filter((x) => ['draft', 'submit', 'approved'].includes(x.status) && !sudahPo.has(x.id));
+  return penawaran.filter((x) => ['draft', 'submitted', 'approved', 'revision'].includes(approvalStatusPenawaran(x)) && !sudahPo.has(x.id));
 }
 
 /** Jumlah pekerjaan di tiap langkah dari 6 langkah alur + jumlah yang sudah selesai. */
@@ -248,16 +249,17 @@ export function tindakanSaya(
   return out.sort(sortTindakan);
 }
 
-/** Marketing: penawaran yang perlu dilanjutkan (draft belum dikirim, atau submit/approved belum dibuatkan PO). */
+/** Marketing: draft/revisi perlu dikirim ulang; penawaran disahkan dapat dibuatkan PO. */
 export function tindakanMarketing(penawaran: SuratPenawaran[], records: JoSoRecord[], now = Date.now()): TindakanItem[] {
   const sudahPo = new Set(records.map((r) => r.penawaranId).filter(Boolean));
   const out: TindakanItem[] = [];
   for (const x of penawaran) {
     const hari = hariSejak(x.updatedAt || x.tanggal, now);
     const base = { key: `pw-${x.id}`, judul: x.perihal || x.noPenawaran || '-', sub: [x.noPenawaran, x.pelangganNama].filter(Boolean).join(' · ') || '-', hari, macet: hari !== null && hari > HARI_MACET };
-    if (x.status === 'draft') {
-      out.push({ ...base, aksi: 'Selesaikan & kirim penawaran', buka: { type: 'tab', tab: 'data-penawaran' } });
-    } else if ((x.status === 'submit' || x.status === 'approved') && !sudahPo.has(x.id)) {
+    const status = approvalStatusPenawaran(x);
+    if (status === 'draft' || status === 'revision') {
+      out.push({ ...base, aksi: status === 'revision' ? 'Revisi & kirim ulang penawaran' : 'Selesaikan & kirim penawaran', buka: { type: 'tab', tab: 'data-penawaran' } });
+    } else if (status === 'approved' && !sudahPo.has(x.id)) {
       out.push({ ...base, aksi: 'Buat PO', buka: { type: 'tab', tab: 'input-sales-order' } });
     }
   }

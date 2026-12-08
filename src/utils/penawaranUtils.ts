@@ -1,6 +1,7 @@
 import type { SuratPenawaran, SuratPenawaranItem, KategoriItemPenawaran, Pelanggan, JoSoRecord, JoSoDetailItem } from '../types/portal';
 import { composePelangganAlamat, itemKategori } from './portalUtils';
 import { ambilKlasifikasi, jenisUnikItems } from '../data/katalogInstalasi';
+import { approvalStatusPenawaran } from './salesApproval';
 
 /** Kategori item penawaran: pilihan eksplisit, atau ditebak dari nama untuk data lama. */
 export function kategoriItemPenawaran(it: Pick<SuratPenawaranItem, 'nama' | 'kategori'>): KategoriItemPenawaran {
@@ -154,15 +155,15 @@ export const DEFAULT_DATA_PERSYARATAN =
 /* Sales Order (Create Order → Purchase Order / Work Order)            */
 /* ------------------------------------------------------------------ */
 
-/** Status penawaran yang sudah boleh dibuatkan PO (draft dan rejected belum). */
-export const PENAWARAN_SIAP_PO = ['submit', 'approved'];
+/** Hanya penawaran yang sudah disahkan penandatangan boleh dibuatkan PO. */
+export const PENAWARAN_SIAP_PO = ['approved'];
 
-/** Penawaran yang siap di-create PO: statusnya submit/approved dan belum punya Sales Order. */
+/** Penawaran yang sudah disahkan dan belum punya Sales Order. */
 export function penawaranSiapPO(penawaran: SuratPenawaran[], salesOrders: Pick<JoSoRecord, 'penawaranId' | 'noPenawaran'>[]): SuratPenawaran[] {
   const idDipakai = new Set(salesOrders.map((r) => r.penawaranId).filter(Boolean));
   const noDipakai = new Set(salesOrders.map((r) => (r.noPenawaran || '').trim().toLowerCase()).filter(Boolean));
   return penawaran.filter(
-    (p) => PENAWARAN_SIAP_PO.includes(p.status) && !idDipakai.has(p.id) && !noDipakai.has((p.noPenawaran || '').trim().toLowerCase()),
+    (p) => PENAWARAN_SIAP_PO.includes(approvalStatusPenawaran(p)) && !idDipakai.has(p.id) && !noDipakai.has((p.noPenawaran || '').trim().toLowerCase()),
   );
 }
 
@@ -214,7 +215,8 @@ export function salesOrderDariPenawaran(
     kontakNama: pel?.namaPic ?? '',
     kontakTelp,
     jenisInstalasiPenawaran: jenisUtamaPenawaran(pnw.items),
-    status: pnw.status === 'approved' ? 'approved' : 'submit',
+    status: 'approved',
+    approvalStatus: 'draft',
     masaBerlaku: pnw.masaBerlaku,
     ppnRate: pnw.ppn === 'PPN' ? PPN_RATE : 0,
     items: pnw.items.map((it) => {

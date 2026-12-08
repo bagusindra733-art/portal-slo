@@ -336,6 +336,7 @@ export default function App() {
 
   const salesActions = useSalesHandlers({
     db,
+    userName: session?.name ?? '',
     setDb,
     showToast,
     handleNavigate,

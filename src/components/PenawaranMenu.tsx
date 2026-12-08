@@ -6,12 +6,14 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CheckCircle2,
   Copy,
   Edit3,
   Plus,
   Printer,
   Search,
   Trash2,
+  RotateCcw,
   X,
 } from 'lucide-react';
 import {
@@ -20,8 +22,8 @@ import {
   KATEGORI_ITEM_PENAWARAN,
   KategoriItemPenawaran,
   PENAWARAN_PPN_OPTIONS,
-  PENAWARAN_STATUS_OPTIONS,
   Pelanggan,
+  Role,
   SuratPenawaran,
   SuratPenawaranItem,
   SATUAN_SOJO,
@@ -56,9 +58,10 @@ import {
   formatNoPenawaran,
   tahunBulanDari,
 } from '../utils/penawaranUtils';
-import { isoToday } from '../utils/portalUtils';
+import { findSignature, isoToday } from '../utils/portalUtils';
 import { useBackOverlay } from '../utils/backNavigation';
 import { ambilNomorBebas } from '../services/nomorApi';
+import { approvalStatusPenawaran, isSelectedSigner, labelApprovalStatus } from '../utils/salesApproval';
 
 const inputCls =
   'w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
@@ -201,6 +204,7 @@ interface InputProps {
   records: SuratPenawaran[];
   pelanggan: Pelanggan[];
   editingId: string | null;
+  userName: string;
   onSave: (p: SuratPenawaran) => void;
   onAddPelanggan: (p: Pelanggan) => void;
   onBack: () => void;
@@ -295,7 +299,7 @@ function KapasitasItem({ draft, onChange }: { draft: ItemDraft; onChange: (patch
   );
 }
 
-export function InputPenawaran({ records, pelanggan, editingId, onSave, onAddPelanggan, onBack, onToast }: InputProps) {
+export function InputPenawaran({ records, pelanggan, editingId, userName, onSave, onAddPelanggan, onBack, onToast }: InputProps) {
   const editing = editingId ? records.find((r) => r.id === editingId) : undefined;
   const [tab, setTab] = useState<TabKey>('header');
   const [addPelOpen, setAddPelOpen] = useState(false);
@@ -314,7 +318,6 @@ export function InputPenawaran({ records, pelanggan, editingId, onSave, onAddPel
       penandatangan: editing?.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama,
       tanggalPermintaan: editing?.tanggalPermintaan ?? '',
       pelangganId: editing?.pelangganId ?? '',
-      status: editing?.status ?? 'draft',
       masaBerlaku: String(editing?.masaBerlaku ?? 30),
       ppn: editing?.ppn ?? PENAWARAN_PPN_OPTIONS[0],
       denganHormat: editing?.denganHormat ?? DEFAULT_DENGAN_HORMAT,
@@ -402,7 +405,7 @@ export function InputPenawaran({ records, pelanggan, editingId, onSave, onAddPel
   };
 
   /* ---- simpan ---- */
-  const handleSave = async () => {
+  const handleSave = async (approvalStatus: 'draft' | 'submitted') => {
     if (saving) return;
     // Nomor penawaran yang diedit tetap. Nomor penawaran BARU diambil dari server di langkah terakhir
     // (setelah semua isian valid), supaya tidak ada nomor terbuang dan dua orang tidak pernah kembar.
@@ -451,7 +454,15 @@ export function InputPenawaran({ records, pelanggan, editingId, onSave, onAddPel
       tanggalPermintaan: form.tanggalPermintaan,
       pelangganId: pel.id,
       pelangganNama: namaPelangganLengkap(pel),
-      status: form.status,
+      status: approvalStatus === 'submitted' ? 'submit' : 'draft',
+      approvalStatus,
+      approvalSubmittedAt: approvalStatus === 'submitted' ? now : undefined,
+      approvalSubmittedBy: approvalStatus === 'submitted' ? userName : undefined,
+      approvalSignedBy: undefined,
+      approvalSignedAt: undefined,
+      approvalReturnedBy: undefined,
+      approvalReturnedAt: undefined,
+      approvalNote: undefined,
       masaBerlaku: Math.max(0, Math.round(Number(form.masaBerlaku) || 0)),
       ppn: form.ppn,
       denganHormat: sanitizeHtml(form.denganHormat),
@@ -469,8 +480,11 @@ export function InputPenawaran({ records, pelanggan, editingId, onSave, onAddPel
       <button type="button" onClick={onBack} className={btnCyan}>
         Back
       </button>
-      <button type="button" onClick={() => void handleSave()} disabled={saving} className={`${btnViolet} disabled:opacity-60`}>
-        {saving ? 'Menyimpan…' : 'Save'}
+      <button type="button" onClick={() => void handleSave('draft')} disabled={saving} className={`${btnCyan} disabled:opacity-60`}>
+        Simpan Draft
+      </button>
+      <button type="button" onClick={() => void handleSave('submitted')} disabled={saving} className={`${btnViolet} disabled:opacity-60`}>
+        {saving ? 'Menyimpan…' : 'Kirim untuk Pengesahan'}
       </button>
     </div>
   );
@@ -559,13 +573,6 @@ export function InputPenawaran({ records, pelanggan, editingId, onSave, onAddPel
                       <Plus className="w-3.5 h-3.5" /> Add Pelanggan
                     </button>
                   </div>
-                </Row>
-                <Row label="Status">
-                  <select className={inputCls} value={form.status} onChange={(e) => set('status', e.target.value)}>
-                    {PENAWARAN_STATUS_OPTIONS.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
                 </Row>
                 <Row label="Masa Berlaku">
                   <div className="flex items-center gap-3">
@@ -813,9 +820,14 @@ interface DataProps {
   records: SuratPenawaran[];
   pelanggan: Pelanggan[];
   signatures?: Record<string, string>;
+  role: Role;
+  userName: string;
+  readOnly?: boolean;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onDuplicate: (id: string) => void;
+  onApprove: (id: string) => void;
+  onReturn: (id: string, note: string) => void;
   onToast: (msg: string) => void;
   /** Tombol di sebelah kotak pencarian (mis. "Buat Penawaran"). */
   toolbarAction?: ReactNode;
@@ -830,7 +842,10 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 ];
 const PAGE_SIZES = [10, 25, 50, 100];
 
-export function DataPenawaran({ records, pelanggan, signatures, onEdit, onDelete, onDuplicate, onToast, toolbarAction }: DataProps) {
+export function DataPenawaran({
+  records, pelanggan, signatures, role, userName, readOnly = false,
+  onEdit, onDelete, onDuplicate, onApprove, onReturn, onToast, toolbarAction,
+}: DataProps) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'no', dir: 'asc' });
   const [pageSize, setPageSize] = useState(10);
@@ -866,6 +881,34 @@ export function DataPenawaran({ records, pelanggan, signatures, onEdit, onDelete
   const start = (cur - 1) * pageSize;
   const pageRows = rows.slice(start, start + pageSize);
   const printRec = printId ? records.find((r) => r.id === printId) : undefined;
+  const approvalLabel = (record: SuratPenawaran) => labelApprovalStatus(approvalStatusPenawaran(record));
+  const canPrint = (record: SuratPenawaran) => approvalStatusPenawaran(record) === 'approved';
+  const signActions = (record: SuratPenawaran) => {
+    if (approvalStatusPenawaran(record) !== 'submitted' || role !== 'direktur') return null;
+    const signer = record.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama;
+    if (!isSelectedSigner(userName, signer)) {
+      return <span className="text-xs text-slate-500">Menunggu {signer}</span>;
+    }
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {findSignature(signatures, signer) ? (
+          <button type="button" onClick={() => onApprove(record.id)} className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Tanda Tangani
+          </button>
+        ) : <span className="self-center text-xs text-amber-700">TTD belum tersedia di Database TTD</span>}
+        <button
+          type="button"
+          onClick={() => {
+            const note = window.prompt('Catatan revisi untuk Marketing:')?.trim();
+            if (note) onReturn(record.id, note);
+          }}
+          className="inline-flex h-8 items-center gap-1 rounded-lg bg-amber-500 px-2.5 text-xs font-semibold text-white"
+        >
+          <RotateCcw className="h-3.5 w-3.5" /> Kembalikan
+        </button>
+      </div>
+    );
+  };
 
   const toggleSort = (key: SortKey) => {
     setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
@@ -945,12 +988,13 @@ export function DataPenawaran({ records, pelanggan, signatures, onEdit, onDelete
                     type="button"
                     title="Cetak / PDF"
                     aria-label={`Cetak ${x.r.noPenawaran}`}
+                    disabled={!canPrint(x.r)}
                     onClick={() => setPrintId(x.r.id)}
-                    className={`${iconBtn} bg-blue-600 hover:bg-blue-700`}
+                    className={`${iconBtn} bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed`}
                   >
                     <Printer className="w-4 h-4" />
                   </button>
-                  <button
+                  {!readOnly && <button
                     type="button"
                     title="Ubah"
                     aria-label={`Ubah ${x.r.noPenawaran}`}
@@ -958,8 +1002,8 @@ export function DataPenawaran({ records, pelanggan, signatures, onEdit, onDelete
                     className={`${iconBtn} bg-gradient-to-br from-cyan-500 to-sky-400`}
                   >
                     <Edit3 className="w-4 h-4" />
-                  </button>
-                  <button
+                  </button>}
+                  {!readOnly && <button
                     type="button"
                     title="Hapus"
                     aria-label={`Hapus ${x.r.noPenawaran}`}
@@ -969,16 +1013,31 @@ export function DataPenawaran({ records, pelanggan, signatures, onEdit, onDelete
                     className={`${iconBtn} bg-gradient-to-br from-red-500 to-rose-400`}
                   >
                     <Trash2 className="w-4 h-4" />
-                  </button>
+                  </button>}
                 </div>
-                <button
+                {!readOnly && <button
                   type="button"
                   onClick={() => onDuplicate(x.r.id)}
                   className="inline-flex items-center justify-center gap-1.5 h-8 px-4 rounded-lg bg-gradient-to-br from-cyan-500 to-sky-400 text-white text-xs font-bold cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" /> Duplicate
-                </button>
+                </button>}
               </div>
+              <div className="mt-2 text-xs font-semibold text-slate-600">
+                {approvalLabel(x.r)} · Pengesah: {x.r.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama}
+              </div>
+              {x.r.approvalSignedBy && x.r.approvalSignedAt && (
+                <div className="mt-1 text-xs text-emerald-700">
+                  Ditandatangani {x.r.approvalSignedBy} · {new Date(x.r.approvalSignedAt).toLocaleDateString('id-ID')}
+                </div>
+              )}
+              {x.r.approvalReturnedBy && x.r.approvalReturnedAt && (
+                <div className="mt-1 text-xs text-amber-700">
+                  Dikembalikan {x.r.approvalReturnedBy} · {new Date(x.r.approvalReturnedAt).toLocaleDateString('id-ID')}
+                </div>
+              )}
+              {x.r.approvalNote && <div className="mt-1 text-xs text-amber-700">{x.r.approvalNote}</div>}
+              <div className="mt-2">{signActions(x.r)}</div>
                 </div>
               </article>
             ))
@@ -1030,12 +1089,13 @@ export function DataPenawaran({ records, pelanggan, signatures, onEdit, onDelete
                             type="button"
                             title="Cetak / PDF"
                             aria-label={`Cetak ${x.r.noPenawaran}`}
+                            disabled={!canPrint(x.r)}
                             onClick={() => setPrintId(x.r.id)}
-                            className={`${iconBtn} bg-blue-600 hover:bg-blue-700`}
+                            className={`${iconBtn} bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed`}
                           >
                             <Printer className="w-4 h-4" />
                           </button>
-                          <button
+                          {!readOnly && <button
                             type="button"
                             title="Ubah"
                             aria-label={`Ubah ${x.r.noPenawaran}`}
@@ -1043,8 +1103,8 @@ export function DataPenawaran({ records, pelanggan, signatures, onEdit, onDelete
                             className={`${iconBtn} bg-gradient-to-br from-cyan-500 to-sky-400`}
                           >
                             <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
+                          </button>}
+                          {!readOnly && <button
                             type="button"
                             title="Hapus"
                             aria-label={`Hapus ${x.r.noPenawaran}`}
@@ -1054,16 +1114,31 @@ export function DataPenawaran({ records, pelanggan, signatures, onEdit, onDelete
                             className={`${iconBtn} bg-gradient-to-br from-red-500 to-rose-400`}
                           >
                             <Trash2 className="w-4 h-4" />
-                          </button>
+                          </button>}
                         </div>
-                        <button
+                        {!readOnly && <button
                           type="button"
                           onClick={() => onDuplicate(x.r.id)}
                           className="inline-flex items-center justify-center gap-1.5 h-8 px-4 rounded-lg bg-gradient-to-br from-cyan-500 to-sky-400 text-white text-xs font-bold cursor-pointer"
                         >
                           <Copy className="w-3.5 h-3.5" /> Duplicate
-                        </button>
+                        </button>}
                       </div>
+                      <div className="mt-2 text-xs font-semibold text-slate-600">
+                        {approvalLabel(x.r)} · Pengesah: {x.r.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama}
+                      </div>
+                      {x.r.approvalSignedBy && x.r.approvalSignedAt && (
+                        <div className="mt-1 text-xs text-emerald-700">
+                          Ditandatangani {x.r.approvalSignedBy} · {new Date(x.r.approvalSignedAt).toLocaleDateString('id-ID')}
+                        </div>
+                      )}
+                      {x.r.approvalReturnedBy && x.r.approvalReturnedAt && (
+                        <div className="mt-1 text-xs text-amber-700">
+                          Dikembalikan {x.r.approvalReturnedBy} · {new Date(x.r.approvalReturnedAt).toLocaleDateString('id-ID')}
+                        </div>
+                      )}
+                      {x.r.approvalNote && <div className="mt-1 text-xs text-amber-700">{x.r.approvalNote}</div>}
+                      <div className="mt-2">{signActions(x.r)}</div>
                     </td>
                   </tr>
                 ))

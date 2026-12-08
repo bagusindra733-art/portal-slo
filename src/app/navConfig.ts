@@ -40,7 +40,7 @@ export const PELANGGAN_TABS: ActiveTab[] = [
 /** Menu yang boleh diakses tiap peran (Overview & Inventaris selalu tersedia). */
 export const TAB_ACCESS: Record<UserSession['role'], ActiveTab[]> = {
   // Direktur: review, komentar & TTD Surat Tugas
-  direktur: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', 'pengaturan', ...PELANGGAN_TABS.filter((t) => t !== 'input-sales-order')],
+  direktur: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', 'pengaturan', ...PELANGGAN_TABS.filter((t) => t !== 'input-sales-order' && t !== 'input-penawaran')],
   // Admin: kontrol penuh
   teknis: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', 'pengaturan', ...PELANGGAN_TABS],
   // Marketing: hanya Penjualan (Pelanggan, Penawaran, JO & SO). Tanpa Daftar Pekerjaan & Layanan SLO.
