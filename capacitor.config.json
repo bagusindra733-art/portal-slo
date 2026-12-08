@@ -6,7 +6,7 @@
   "server": {
     "url": "https://portal-sloo.vercel.app",
     "cleartext": false,
-    "errorPath": "offline.html"
+    "errorPath": "assets/offline.html"
   },
   "plugins": {
     "StatusBar": {

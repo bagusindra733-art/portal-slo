@@ -1,5 +1,37 @@
+import { useEffect, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { isNavItemActive, type ActiveTab, type NavItem } from '../navConfig';
+
+// Jenis <input> yang tidak memunculkan keyboard di HP.
+const INPUT_TANPA_KEYBOARD = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'image']);
+
+function adalahKolomKetik(el: Element | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el instanceof HTMLTextAreaElement) return !el.readOnly;
+  if (el instanceof HTMLInputElement) return !INPUT_TANPA_KEYBOARD.has(el.type) && !el.readOnly;
+  return el.isContentEditable;
+}
+
+/** True selama pengguna sedang mengetik di sebuah kolom (keyboard HP kemungkinan terbuka). */
+function useSedangMengetik(): boolean {
+  const [mengetik, setMengetik] = useState(false);
+  useEffect(() => {
+    let timer: number | undefined;
+    const periksa = () => {
+      window.clearTimeout(timer);
+      // Tunggu fokus berpindah dulu supaya tidak berkedip saat pindah antar kolom.
+      timer = window.setTimeout(() => setMengetik(adalahKolomKetik(document.activeElement)), 50);
+    };
+    document.addEventListener('focusin', periksa);
+    document.addEventListener('focusout', periksa);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('focusin', periksa);
+      document.removeEventListener('focusout', periksa);
+    };
+  }, []);
+  return mengetik;
+}
 
 // Bilah tab bawah (HP): empat menu utama + tombol Menu yang membuka laci. Menu lain tetap ada di laci.
   const NAMA_PENDEK: Record<string, string> = { 'Daftar Pekerjaan': 'Pekerjaan', 'Layanan SLO': 'Layanan' };
@@ -18,12 +50,13 @@ export function MobileBottomNav({
   onOpenMenu: () => void;
 }) {
   const isNavActive = (item: { id: ActiveTab; label: string }) => isNavItemActive(item, activeTab);
+  const sedangMengetik = useSedangMengetik();
   const bottomNavItems = navItems.slice(0, 4);
   const bottomNavMoreActive = !bottomNavItems.some(isNavActive);
   return (
     <nav
       aria-label="Menu utama"
-      className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 flex bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)]"
+      className={`no-print lg:hidden fixed bottom-0 inset-x-0 z-30 ${sedangMengetik ? 'hidden' : 'flex'} bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)]`}
     >
       {bottomNavItems.map((item) => {
         const Icon = item.icon;
