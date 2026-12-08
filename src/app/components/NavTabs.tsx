@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { Archive } from 'lucide-react';
+import { ChevronRight, type Archive } from 'lucide-react';
 import { PENJUALAN_SECTIONS, type ActiveTab, type DokumenTabId } from '../navConfig';
 
 /** Penanda aktif pada tab ikon: satu bentuk yang bergeser ke tab terpilih (lebar tombol 44px + jarak 4px). */
@@ -80,7 +80,13 @@ export function TombolTambah({ label, onClick }: { label: string; onClick: () =>
   );
 }
 
-/** Tab ikon di menu Penjualan. Tombol Tambah ada di toolbar tiap daftar (sejajar kotak Search). */
+const DESKRIPSI_PENJUALAN: Record<string, string> = {
+  pelanggan: 'Data perusahaan dan kontak pelanggan',
+  penawaran: 'Daftar dan pembuatan penawaran',
+  'sales-order': 'Sales Order dari penawaran yang disetujui',
+};
+
+/** Daftar menu Penjualan (gaya sama dengan Pengaturan). Baris aktif ditandai; tombol Tambah ada di toolbar tiap daftar. */
 export function PenjualanBar({
   activeTab,
   canAccess,
@@ -93,30 +99,42 @@ export function PenjualanBar({
   const sections = PENJUALAN_SECTIONS.filter((x) => canAccess(x.data));
   const current = sections.find((x) => x.data === activeTab || x.input === activeTab);
   return (
-    <div className="mb-4">
-      <div role="tablist" aria-label="Isi menu Penjualan" className="relative inline-flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
-        <span aria-hidden="true" className="seg-pill" style={segPillStyle(sections.findIndex((x) => x.id === current?.id))} />
+    <nav aria-label="Isi menu Penjualan" className="mb-4 max-w-2xl">
+      <ul className="rounded-2xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
         {sections.map((x) => {
           const Icon = x.icon;
           const on = current?.id === x.id;
           return (
-            <button
-              key={x.id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              aria-label={x.label}
-              title={x.label}
-              onClick={() => onNavigate(x.data)}
-              className={`relative z-10 w-11 h-10 rounded-lg flex items-center justify-center cursor-pointer transition-colors duration-200 ${
-                on ? 'text-white' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <Icon className="w-[18px] h-[18px]" />
-            </button>
+            <li key={x.id}>
+              <button
+                type="button"
+                aria-current={on ? 'page' : undefined}
+                onClick={() => onNavigate(x.data)}
+                className={`sentuh-kecil relative w-full flex items-center gap-3 px-4 sm:px-5 py-3 text-left cursor-pointer transition-colors duration-200 ${
+                  on ? 'bg-yellow-50' : 'hover:bg-slate-50'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-0 inset-y-2 w-1 rounded-r-full bg-yellow-400 transition-opacity duration-200 ${on ? 'opacity-100' : 'opacity-0'}`}
+                />
+                <span
+                  className={`w-10 h-10 shrink-0 rounded-xl inline-flex items-center justify-center transition-colors duration-200 ${
+                    on ? 'bg-yellow-400 text-[#0F1E3D]' : 'bg-[#0F1E3D] text-yellow-300'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-slate-900">{x.label}</span>
+                  <span className="block mt-0.5 text-xs text-slate-500 truncate">{DESKRIPSI_PENJUALAN[x.id]}</span>
+                </span>
+                <ChevronRight className={`w-4 h-4 shrink-0 transition-colors ${on ? 'text-[#0F1E3D]' : 'text-slate-400'}`} aria-hidden="true" />
+              </button>
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ul>
+    </nav>
   );
 }
