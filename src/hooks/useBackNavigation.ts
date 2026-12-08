@@ -118,12 +118,13 @@ export function useBackNavigation({
       backNav.syncRoute(nav, 'replace');
       return;
     }
-    if (key === lastNavKey.current) return;
-    lastNavKey.current = key;
-    if (navFromPop.current) {
+    if (key === lastNavKey.current) {
+      // Perubahan berasal dari tombol Kembali (sudah dicatat): reset penanda agar navigasi berikutnya tetap tercatat.
       navFromPop.current = false;
       return;
     }
+    lastNavKey.current = key;
+    navFromPop.current = false;
     backNav.syncRoute(nav, 'push');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, activeTab, selectedProjectId, docView, alurRow]);

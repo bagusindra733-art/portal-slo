@@ -7,6 +7,7 @@ import {
   hashToNav,
   isGuardHistoryState,
   isLoginHistoryState,
+  navKey,
   isRouteHistoryState,
   navToHash,
 } from './navHistory';
@@ -37,6 +38,8 @@ class BackNavigationManager {
   private isLoggedIn = false;
   private currentRoute: NavState | null = null;
   private currentHash: string = LOGIN_HASH;
+  /** Tumpukan halaman sebelumnya (dipakai tombol Kembali Android, tidak bergantung riwayat WebView). */
+  private routeStack: NavState[] = [];
   private lastExitAttemptAt = 0;
   private rearmTimer: ReturnType<typeof setTimeout> | null = null;
   private onExitPrompt: (() => void) | null = null;
@@ -50,6 +53,7 @@ class BackNavigationManager {
     this.currentRoute = opts.initialRoute;
     this.currentHash = opts.initialRoute ? navToHash(opts.initialRoute) : LOGIN_HASH;
     this.lastExitAttemptAt = 0;
+    this.routeStack = [];
 
     if (!this.initialized && typeof window !== 'undefined') {
       this.initialized = true;
@@ -110,34 +114,67 @@ class BackNavigationManager {
     }
   }
 
-  /** Penanganan tombol Kembali hardware di Android Capacitor APK. */
+  /**
+   * Penanganan tombol Kembali hardware di Android Capacitor APK.
+   * Urutan: tutup modal/laci teratas -> mundur ke halaman sebelumnya -> (di halaman awal) tekan 2x untuk keluar.
+   * Memakai tumpukan rute sendiri sehingga tidak bergantung pada history WebView.
+   */
   handleCapacitorBack(exitApp: () => void) {
+    // 1. Tutup overlay/modal/laci paling atas.
     if (this.overlays.length > 0) {
-      if (this.guardArmed && typeof window !== 'undefined' && window.history.length > 1) {
-        window.history.back();
-      } else {
-        this.overlays.pop()?.onClose();
-      }
+      this.overlays.pop()?.onClose();
       return;
     }
 
-    const inExitWindow =
-      !this.guardArmed &&
-      this.lastExitAttemptAt > 0 &&
-      Date.now() - this.lastExitAttemptAt <= EXIT_CONFIRM_WINDOW_MS;
+    // 2. Mundur ke halaman sebelumnya di dalam aplikasi.
+    if (this.isLoggedIn) {
+      while (this.routeStack.length > 0) {
+        const target = this.routeStack.pop()!;
+        if (this.restoreRoute(target)) {
+          this.lastExitAttemptAt = 0;
+          return;
+        }
+      }
+      // Tumpukan kosong tapi bukan di Beranda (mis. rute dipulihkan setelah aplikasi dibuka ulang) -> ke Beranda dulu.
+      if (this.currentRoute && this.currentRoute.tab !== 'overview') {
+        if (this.restoreRoute({ tab: 'overview', proj: null, doc: null })) {
+          this.lastExitAttemptAt = 0;
+          return;
+        }
+      }
+    }
 
+    // 3. Halaman paling awal: tekan Kembali 2x untuk keluar.
+    const inExitWindow =
+      this.lastExitAttemptAt > 0 && Date.now() - this.lastExitAttemptAt <= EXIT_CONFIRM_WINDOW_MS;
     if (inExitWindow) {
       this.clearRearmTimer();
+      this.lastExitAttemptAt = 0;
       exitApp();
       return;
     }
+    this.lastExitAttemptAt = Date.now();
+    this.clearRearmTimer();
+    this.onExitPrompt?.();
+    this.rearmTimer = setTimeout(() => {
+      this.lastExitAttemptAt = 0;
+      this.rearmTimer = null;
+    }, EXIT_CONFIRM_WINDOW_MS + 100);
+  }
 
-    if (this.guardArmed && typeof window !== 'undefined' && window.history.length > 1) {
-      window.history.back();
-      return;
+  private restoreRoute(target: NavState): boolean {
+    const changed = this.onRoutePop?.(target) ?? false;
+    if (!changed) return false;
+    this.currentRoute = target;
+    this.currentHash = navToHash(target);
+    try {
+      if (typeof window !== 'undefined') {
+        window.history.replaceState(this.buildCurrentState(), '', this.currentHash);
+      }
+    } catch {
+      /* abaikan */
     }
-
-    this.triggerExitGuard();
+    return true;
   }
 
   private clearRearmTimer() {
@@ -184,6 +221,12 @@ class BackNavigationManager {
 
   /** Sinkronkan perubahan rute (dari navigasi user, login, atau logout). */
   syncRoute(nav: NavState | null, mode: 'push' | 'replace') {
+    if (nav === null) {
+      this.routeStack = [];
+    } else if (mode === 'push' && this.currentRoute && navKey(this.currentRoute) !== navKey(nav)) {
+      this.routeStack.push(this.currentRoute);
+      if (this.routeStack.length > 50) this.routeStack.shift();
+    }
     this.isLoggedIn = nav !== null;
     this.currentRoute = nav;
     this.currentHash = nav ? navToHash(nav) : LOGIN_HASH;
@@ -316,6 +359,8 @@ class BackNavigationManager {
       return;
     }
 
+    const top = this.routeStack[this.routeStack.length - 1];
+    if (top && navKey(top) === navKey(target)) this.routeStack.pop();
     this.currentRoute = target;
     this.currentHash = navToHash(target);
   };
