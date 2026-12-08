@@ -33,7 +33,7 @@ function useSedangMengetik(): boolean {
   return mengetik;
 }
 
-// Bilah tab bawah (HP): empat menu utama + tombol Menu yang membuka laci. Menu lain tetap ada di laci.
+// Bilah tab bawah (HP): empat menu utama + tombol Menu yang membuka panel dari bawah. Menu lain ada di panel itu.
   const NAMA_PENDEK: Record<string, string> = { 'Daftar Pekerjaan': 'Pekerjaan', 'Layanan SLO': 'Layanan' };
 
 export function MobileBottomNav({

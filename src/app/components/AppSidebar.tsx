@@ -46,13 +46,13 @@ export function AppSidebar({
       )}
       <aside
         id="menu-utama"
-        className={`no-print fixed inset-y-0 left-0 z-40 flex flex-col w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-[#0B1221] text-white px-4 py-6 justify-between border-r border-white/10 transition-[transform,visibility] duration-200 ease-out ${
-          mobileMenuOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'
-        } lg:static lg:z-auto lg:translate-x-0 lg:visible lg:w-64 xl:w-68 lg:max-w-none lg:shrink-0 lg:border-r-0 lg:sticky lg:top-0 lg:h-dvh lg:self-start`}
+        className={`no-print fixed inset-x-0 bottom-0 z-40 flex flex-col w-full max-h-[85dvh] overflow-y-auto overscroll-contain bg-[#0B1221] text-white px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] justify-between rounded-t-3xl border-t border-white/10 shadow-2xl transition-[transform,visibility] duration-200 ease-out ${
+          mobileMenuOpen ? 'translate-y-0 visible' : 'translate-y-full invisible'
+        } lg:static lg:z-auto lg:translate-y-0 lg:visible lg:w-64 xl:w-68 lg:max-h-none lg:py-6 lg:rounded-none lg:shadow-none lg:shrink-0 lg:border-t-0 lg:border-r-0 lg:sticky lg:top-0 lg:h-dvh lg:self-start`}
       >
         <div>
-          {/* Tombol tutup laci (hanya di HP) */}
-          <div className="lg:hidden flex items-center justify-between mb-5 px-1">
+          {/* Judul + tombol tutup panel bawah (hanya di HP) */}
+          <div className="lg:hidden flex items-center justify-between mb-3 px-1">
             <span className="font-display font-extrabold text-sm tracking-tight">Menu</span>
             <button
               type="button"
@@ -85,7 +85,7 @@ export function AppSidebar({
           </button>
 
           {/* Primary Navigation */}
-          <nav className="space-y-1">
+          <nav className="grid grid-cols-3 gap-2 lg:block lg:space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = isNavItemActive(item, activeTab);
@@ -94,19 +94,19 @@ export function AppSidebar({
                 <button
                   type="button"
                   onClick={() => onNavigate(item.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  className={`relative w-full flex flex-col lg:flex-row items-center justify-center lg:justify-between px-2 py-3 lg:px-3.5 lg:py-2.5 rounded-xl text-xs lg:text-sm font-medium transition-all ${
                     isActive
                       ? 'bg-yellow-400 text-[#0F1E3D] shadow-lg shadow-yellow-400/20 font-semibold'
                       : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
                   }`}
                 >
-                  <span className="flex items-center gap-3 truncate">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#0F1E3D]' : 'text-slate-400'}`} />
-                    <span className="truncate">{item.label}</span>
+                  <span className="flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3 min-w-0 lg:truncate">
+                    <Icon className={`w-6 h-6 lg:w-4 lg:h-4 shrink-0 ${isActive ? 'text-[#0F1E3D]' : 'text-slate-400'}`} />
+                    <span className="text-center lg:text-left leading-tight line-clamp-2 lg:truncate">{item.label}</span>
                   </span>
                   {typeof item.badge === 'number' && item.badge > 0 && (
                     <span
-                      className={`text-xs font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                      className={`absolute top-1.5 right-1.5 lg:static text-xs font-bold px-2 py-0.5 rounded-full tabular-nums ${
                         item.id === 'peringatan'
                           ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
                           : isActive
@@ -127,8 +127,8 @@ export function AppSidebar({
         </div>
 
         {/* Bottom Quote / Mission Card & User Session Footer */}
-        <div className="mt-6 space-y-3">
-          <div className="hidden [@media(min-height:860px)]:block rounded-2xl bg-[#111C33] border border-white/10 p-4 text-center">
+        <div className="mt-4 lg:mt-6 space-y-3">
+          <div className="hidden lg:[@media(min-height:860px)]:block rounded-2xl bg-[#111C33] border border-white/10 p-4 text-center">
             <div className="w-9 h-9 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mx-auto mb-2.5">
               <Trophy className="w-4 h-4 text-amber-400" />
             </div>

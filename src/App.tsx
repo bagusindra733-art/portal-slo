@@ -90,7 +90,7 @@ export default function App() {
   const [activeInspectorId, setActiveInspectorId] = useState<string>('i1');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Laci menu di HP: Esc menutup, dan halaman di belakangnya tidak ikut bergulir.
+  // Panel menu bawah di HP: Esc menutup, dan halaman di belakangnya tidak ikut bergulir.
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -498,11 +498,7 @@ export default function App() {
   return (
     <div className="min-h-dvh w-full bg-[#0B1221] flex flex-col lg:flex-row font-sans">
       {/* Mobile top bar */}
-      <MobileTopBar
-        mobileMenuOpen={mobileMenuOpen}
-        onGoHome={goHome}
-        onToggleMenu={() => setMobileMenuOpen((v) => !v)}
-      />
+      <MobileTopBar onGoHome={goHome} />
 
       <AppSidebar
         mobileMenuOpen={mobileMenuOpen}
