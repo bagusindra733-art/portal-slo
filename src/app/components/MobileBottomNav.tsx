@@ -58,15 +58,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Menu utama"
-      // Saat panel "Lainnya" terbuka, bilah ini naik mulus ke tepi atas panel (tinggi panel dikirim lewat --sheet-h).
-      style={{
-        transform: mobileMenuOpen
-          ? 'translateY(calc(-1 * (var(--sheet-h, 0px) - 3.5rem - env(safe-area-inset-bottom))))'
-          : 'translateY(0)',
-      }}
-      className={`no-print lg:hidden fixed bottom-0 inset-x-0 z-[45] ${sedangMengetik ? 'hidden' : 'flex'} bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)] transition-[transform,border-radius,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none will-change-transform ${
-        mobileMenuOpen ? 'rounded-t-3xl border-transparent shadow-[0_-8px_24px_-12px_rgba(15,30,61,0.25)]' : ''
-      }`}
+      className={`no-print lg:hidden fixed bottom-0 inset-x-0 z-[45] ${sedangMengetik ? 'hidden' : 'flex'} bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)]`}
     >
       {bottomNavItems.map((item) => {
         const Icon = item.icon;

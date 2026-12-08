@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment } from 'react';
 import { Trophy, KeyRound, LogOut } from 'lucide-react';
 import { ROLE_LABELS, type Role, type UserSession } from '../../types/portal';
 import { Avatar } from '../../components/Avatar';
@@ -33,18 +33,6 @@ export function AppSidebar({
   onOpenChangePw: () => void;
   onLogout: () => void;
 }) {
-  // Kirim tinggi panel ke CSS (--sheet-h) supaya bilah tab bawah tahu seberapa tinggi harus naik.
-  const panelRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = panelRef.current;
-    if (!el) return;
-    const kirim = () => document.documentElement.style.setProperty('--sheet-h', `${el.offsetHeight}px`);
-    kirim();
-    const ro = new ResizeObserver(kirim);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   return (
     <>
       {mobileMenuOpen && (
@@ -57,11 +45,10 @@ export function AppSidebar({
         />
       )}
       <aside
-        ref={panelRef}
         id="menu-utama"
-        className={`no-print fixed inset-x-0 bottom-0 z-40 flex flex-col w-full max-h-[85dvh] overflow-y-auto overscroll-contain bg-[#0B1221] max-lg:bg-white text-white max-lg:text-slate-800 px-4 pt-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)] pb-[max(1rem,env(safe-area-inset-bottom))] lg:pt-4 justify-between rounded-t-3xl border-t border-white/10 max-lg:border-slate-200 shadow-2xl transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
-          mobileMenuOpen ? 'translate-y-0 visible' : 'translate-y-full invisible'
-        } lg:static lg:z-auto lg:translate-y-0 lg:visible lg:w-64 xl:w-68 lg:max-h-none lg:py-6 lg:rounded-none lg:shadow-none lg:shrink-0 lg:border-t-0 lg:border-r-0 lg:sticky lg:top-0 lg:h-dvh lg:self-start`}
+        className={`no-print fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 flex flex-col w-full max-h-[calc(85dvh-3.5rem)] overflow-y-auto overscroll-contain bg-[#0B1221] max-lg:bg-white text-white max-lg:text-slate-800 px-4 pt-5 pb-4 lg:pt-4 lg:pb-[max(1rem,env(safe-area-inset-bottom))] justify-between rounded-t-3xl border-t border-white/10 max-lg:border-slate-200 shadow-2xl transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
+          mobileMenuOpen ? 'translate-y-0 visible' : 'translate-y-[calc(100%+3.5rem+env(safe-area-inset-bottom))] invisible'
+        } lg:static lg:bottom-auto lg:z-auto lg:translate-y-0 lg:visible lg:w-64 xl:w-68 lg:max-h-none lg:py-6 lg:rounded-none lg:shadow-none lg:shrink-0 lg:border-t-0 lg:border-r-0 lg:sticky lg:top-0 lg:h-dvh lg:self-start`}
       >
         <div>
           {/* Brand Header */}
