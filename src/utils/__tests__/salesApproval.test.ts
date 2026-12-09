@@ -17,3 +17,24 @@ describe('sales document approval states', () => {
     expect(isSelectedSigner('Nur Mahmula', 'Nur Mahmula, SE')).toBe(false);
   });
 });
+
+import { hitungMenungguPengesahan } from '../salesApproval';
+
+describe('hitungMenungguPengesahan', () => {
+  const dju = 'Ir. S. Djoko Purwanto, MMT';
+  const pnw = [
+    { status: 'submit' as const, penandatangan: dju },
+    { status: 'submit' as const },
+    { status: 'draft' as const, penandatangan: dju },
+    { status: 'approved' as const, penandatangan: dju },
+  ];
+  const so = [
+    { status: 'draft' as const, approvalStatus: 'submitted' as const, penandatangan: dju },
+    { status: 'draft' as const, approvalStatus: 'draft' as const, penandatangan: dju },
+  ];
+  it('menghitung hanya dokumen untuk penandatangan akun ini', () => {
+    expect(hitungMenungguPengesahan(pnw, so, dju)).toEqual({ penawaran: 1, salesOrder: 1, total: 2 });
+    expect(hitungMenungguPengesahan(pnw, so, 'Nur Mahmula, SE')).toEqual({ penawaran: 1, salesOrder: 0, total: 1 });
+    expect(hitungMenungguPengesahan(pnw, so, '')).toEqual({ penawaran: 0, salesOrder: 0, total: 0 });
+  });
+});

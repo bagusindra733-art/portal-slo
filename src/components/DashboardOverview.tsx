@@ -44,6 +44,7 @@ import {
   type TindakanItem,
   type TujuanBuka,
 } from '../utils/overviewUtils';
+import { hitungMenungguPengesahan } from '../utils/salesApproval';
 import { sloTrendPerTahun } from '../utils/sloTrend';
 import { SloTrendCard } from './SloTrendCard';
 import { GreetingBanner } from './GreetingBanner';
@@ -393,6 +394,10 @@ export function DashboardOverview({
   );
 
   const alerts = useMemo(() => computeAlerts(state.insp, state.tools), [state.insp, state.tools]);
+  const menungguTtd = useMemo(
+    () => hitungMenungguPengesahan(state.suratPenawaran, state.joSoRecords, userName),
+    [state.suratPenawaran, state.joSoRecords, userName],
+  );
   const jenis = hitungJenis(items.map((i) => i.project).filter((p): p is Project => Boolean(p)));
   const jumlahProyek = jenis.Pembangkit + jenis.TT + jenis.TM;
 
@@ -548,6 +553,18 @@ export function DashboardOverview({
       case 'direktur':
         return (
           <>
+            <StatRow
+              label="Penawaran menunggu TTD saya"
+              value={menungguTtd.penawaran}
+              tone={menungguTtd.penawaran > 0 ? 'warn' : 'good'}
+              onClick={() => onNavigate('data-penawaran')}
+            />
+            <StatRow
+              label="Sales Order menunggu TTD saya"
+              value={menungguTtd.salesOrder}
+              tone={menungguTtd.salesOrder > 0 ? 'warn' : 'good'}
+              onClick={() => onNavigate('data-sales-order')}
+            />
             <StatRow
               label="Surat Tugas menunggu TTD"
               value={tindakan.length}

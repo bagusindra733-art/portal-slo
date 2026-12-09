@@ -33,3 +33,21 @@ export function isSelectedSigner(userName: string, signerName: string): boolean 
   const normalize = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
   return normalize(userName) !== '' && normalize(userName) === normalize(signerName);
 }
+
+const SIGNER_DEFAULT = 'Nur Mahmula, SE';
+
+/**
+ * Jumlah Penawaran dan Sales Order yang menunggu pengesahan akun ini.
+ * Hanya dokumen berstatus "Menunggu pengesahan" yang penandatangan pilihannya sama dengan nama akun
+ * (kosong = Direktur, Nur Mahmula, SE), sehingga Direktur dan Direktur Utama masing-masing hanya menghitung bagiannya.
+ */
+export function hitungMenungguPengesahan(
+  penawaran: Pick<SuratPenawaran, 'approvalStatus' | 'status' | 'penandatangan'>[],
+  salesOrder: Pick<JoSoRecord, 'approvalStatus' | 'status' | 'penandatangan'>[],
+  userName: string,
+): { penawaran: number; salesOrder: number; total: number } {
+  const untukSaya = (signer?: string) => isSelectedSigner(userName, signer ?? SIGNER_DEFAULT);
+  const p = penawaran.filter((r) => approvalStatusPenawaran(r) === 'submitted' && untukSaya(r.penandatangan)).length;
+  const s = salesOrder.filter((r) => approvalStatusSalesOrder(r) === 'submitted' && untukSaya(r.penandatangan)).length;
+  return { penawaran: p, salesOrder: s, total: p + s };
+}

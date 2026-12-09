@@ -76,7 +76,7 @@ export function MobileBottomNav({
             {on && <span className="absolute top-0 inset-x-4 h-1 rounded-b-full bg-yellow-400" />}
             <span className="relative">
               <Icon className="w-5 h-5" />
-              {typeof item.badge === 'number' && item.badge > 0 && item.id === 'peringatan' && (
+              {typeof item.badge === 'number' && item.badge > 0 && (item.id === 'peringatan' || item.id === 'data-pelanggan') && (
                 <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] leading-4 font-bold text-center">
                   {item.badge}
                 </span>

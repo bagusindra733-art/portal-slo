@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { AppDatabaseState, UserSession } from './types/portal';
 import { computeAlerts, getSignedArchives, isSamePersonName, seedDatabase } from './utils/portalUtils';
+import { hitungMenungguPengesahan } from './utils/salesApproval';
 import { clearLocalVault } from './utils/fileVault';
 import { printWithPdfFallback } from './utils/pdfExport';
 import { serverLogout, setAuthExpiredHandler } from './services/accountApi';
@@ -138,6 +139,10 @@ export default function App() {
       : 'Lokal (tanpa server)';
 
   const alerts = useMemo(() => computeAlerts(db.insp, db.tools), [db.insp, db.tools]);
+  const menungguTtd = useMemo(
+    () => hitungMenungguPengesahan(db.suratPenawaran, db.joSoRecords, session?.name ?? ''),
+    [db.suratPenawaran, db.joSoRecords, session?.name],
+  );
 
   const handlePortalLogin = (loginSession: UserSession) => {
     // Foto dari server (Supabase); bila tidak ada, foto cadangan yang tersimpan di browser ini.
@@ -415,7 +420,7 @@ export default function App() {
   }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     // Satu menu "Penjualan" (tab ikon Pelanggan / Penawaran / Sales Order) menggantikan tiga grup submenu.
-    { id: 'data-pelanggan', label: 'Penjualan', icon: Table2 },
+    { id: 'data-pelanggan', label: 'Penjualan', icon: Table2, badge: db.role === 'direktur' ? menungguTtd.total || undefined : undefined },
     { id: 'proyek', label: 'Daftar Pekerjaan', icon: FolderKanban, badge: db.proj.length },
     { id: 'layanan-slo', label: 'Layanan SLO', icon: ClipboardList },
     // Satu menu "Dokumen" berisi empat tab ikon: Rekap Dokumen, Inventaris, Personel TTK, Alat Uji (lihat DokumenTabs).
