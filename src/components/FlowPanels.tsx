@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isDirektur } from '../types/portal';
 import {
   AlertCircle,
   CheckCircle2,
@@ -661,7 +662,7 @@ export function DirectorReviewPanel({
 }) {
   const [comment, setComment] = useState('');
   const dr: DirectorReview = p.directorReview || { status: 'pending', comments: [] };
-  const isDirector = role === 'direktur';
+  const isDirector = isDirektur(role);
   const canComment = isDirector;
   const waitingDirector =
     p.prepReview?.status === 'approved' && dr.status !== 'signed' && p.directorReview !== undefined;

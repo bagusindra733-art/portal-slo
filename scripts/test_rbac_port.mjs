@@ -62,7 +62,7 @@ const pick = (arr) => arr[Math.floor(R() * arr.length)];
 const chance = (p) => R() < p;
 const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 
-const ROLES = ['direktur', 'teknis', 'sales', 'pjt', 'inspektor'];
+const ROLES = ['direktur', 'direktur_utama', 'teknis', 'sales', 'pjt', 'inspektor'];
 const INSP = ['', 'i1', 'i2', 'i3'];
 const SECTIONS = ['seq', 'seq2', 'insp', 'tools', 'signatures', 'suratTugas', 'suratJalan', 'jsa', 'docArchives', 'joSoRecords', 'pelanggan', 'suratPenawaran', 'companyDocs', 'bagianBaru', 'role'];
 const PROJ_FIELDS_ALL = ['log', 'status', 'workflowStage', 'no', 'perusahaan', 'kota', 'jenis', 'sub', 'kap', 'files', 'penawaran', 'po', 'transfer', 'joSoId', 'salesReadiness', 'salesMessage', 'publishedToWorkMenu',

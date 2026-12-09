@@ -7,7 +7,8 @@ import { Avatar } from './Avatar';
 type Role = UserSession['role'];
 
 const PERAN_SINGKAT: Record<Role, string> = {
-  direktur: 'Direktur Utama',
+  direktur: 'Direktur',
+  direktur_utama: 'Direktur Utama',
   teknis: 'Admin',
   sales: 'Marketing',
   inspektor: 'Tenaga Teknik',

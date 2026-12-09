@@ -1,4 +1,5 @@
 import React from 'react';
+import { isDirektur } from '../types/portal';
 import { usePersistedState } from '../hooks/usePersistedState';
 import {
   AlertCircle,
@@ -325,7 +326,7 @@ export function ProjectWorkflow({
         )}
 
         {/* ROLE PANEL: DIREKTUR (FULL REVIEW ONLY / READ-ONLY) */}
-        {role === 'direktur' && (
+        {isDirektur(role) && (
           <div className="space-y-4">
 {show('director') && (
 <>
@@ -493,7 +494,7 @@ export function ProjectWorkflow({
 
   return (
     <div className="space-y-4">
-      {role === 'direktur' && (
+      {isDirektur(role) && (
         <div className="rounded-2xl bg-blue-50 border border-blue-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-xs text-blue-800">
             <Eye className="w-4 h-4 text-blue-600 shrink-0" />
@@ -917,7 +918,7 @@ export function ProjectWorkflow({
                       const linkedJoSo = (state.joSoRecords || []).find(
                         (j) => j.id === p.joSoId || j.projectId === p.id
                       );
-                      if (!linkedJoSo || (role !== 'sales' && role !== 'direktur')) return null;
+                      if (!linkedJoSo || (role !== 'sales' && !isDirektur(role))) return null;
                       return (
                         <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-xs font-bold">
                           SO/JO: {linkedJoSo.poNo || linkedJoSo.noPenawaran}

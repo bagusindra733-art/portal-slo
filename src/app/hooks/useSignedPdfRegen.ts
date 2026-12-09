@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { isDirektur } from '../../types/portal';
 import type { AppDatabaseState, Project, UserSession } from '../../types/portal';
 import type { DocTab } from '../../components/DocEditorSuite';
 
@@ -57,7 +58,7 @@ export function useSignedPdfRegen({
   // Susulan: proyek yang sudah di-TTE tetapi PDF-nya masih versi sebelum tanda tangan (hanya Direktur / Admin).
   useEffect(() => {
     if (!session || regenJob) return;
-    if (db.role !== 'direktur' && db.role !== 'teknis') return;
+    if (!isDirektur(db.role) && db.role !== 'teknis') return;
     const pending = db.proj.find(
       (p) =>
         !regenAttemptedRef.current.has(p.id) &&

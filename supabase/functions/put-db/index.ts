@@ -7,7 +7,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { rbacCheck } from '../_shared/rbac.ts';
 
-const ROLES = ['direktur', 'teknis', 'sales', 'pjt', 'inspektor'];
+const ROLES = ['direktur', 'direktur_utama', 'teknis', 'sales', 'pjt', 'inspektor'];
 const MAX_DB_CHARS = 20 * 1024 * 1024; // sama dengan MAX_DB_CHARS di Code.gs
 const AUTH_ERR = { ok: false, code: 'AUTH', error: 'Sesi berakhir. Silakan login ulang.' };
 

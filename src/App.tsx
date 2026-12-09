@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { isDirektur } from './types/portal';
 import {
   Archive,
   AppWindow,
@@ -420,7 +421,7 @@ export default function App() {
   }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     // Satu menu "Penjualan" (tab ikon Pelanggan / Penawaran / Sales Order) menggantikan tiga grup submenu.
-    { id: 'data-pelanggan', label: 'Penjualan', icon: Table2, badge: db.role === 'direktur' ? menungguTtd.total || undefined : undefined },
+    { id: 'data-pelanggan', label: 'Penjualan', icon: Table2, badge: isDirektur(db.role) ? menungguTtd.total || undefined : undefined },
     { id: 'proyek', label: 'Daftar Pekerjaan', icon: FolderKanban, badge: db.proj.length },
     { id: 'layanan-slo', label: 'Layanan SLO', icon: ClipboardList },
     // Satu menu "Dokumen" berisi empat tab ikon: Rekap Dokumen, Inventaris, Personel TTK, Alat Uji (lihat DokumenTabs).
@@ -488,7 +489,7 @@ export default function App() {
       (linkedStProject.team.lead === myInspectorId || linkedStProject.team.ins.includes(myInspectorId))
     );
   const docEditorReadOnly =
-    db.role === 'direktur' ||
+    isDirektur(db.role) ||
     db.role === 'sales' ||
     notInProjectTeam ||
     (db.role === 'pjt' &&

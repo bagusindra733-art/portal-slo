@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { isDirektur } from '../types/portal';
 import {
   ArrowDown,
   ArrowUp,
@@ -391,7 +392,7 @@ export function DaftarPekerjaan({
               {!r.giliran && idx > 4 && <TombolSelesai label="Surat Tugas ditandatangani" />}
             </>
           )}
-          {role === 'direktur' && r.project && (
+          {isDirektur(role) && r.project && (
             <>
               {r.giliran && (
                 <button type="button" onClick={() => onOpenProject(r.project!.id, 'director')} className={btnPrimary}>

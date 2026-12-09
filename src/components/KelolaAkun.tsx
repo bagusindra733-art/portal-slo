@@ -12,6 +12,7 @@ import { useBackOverlay } from '../utils/backNavigation';
 
 const ROLE_OPTIONS: { value: ManagedAccount['role']; label: string }[] = [
   { value: 'direktur', label: 'Direktur' },
+  { value: 'direktur_utama', label: 'Direktur Utama' },
   { value: 'teknis', label: 'Admin Teknis' },
   { value: 'sales', label: 'Marketing' },
   { value: 'pjt', label: 'PJT' },

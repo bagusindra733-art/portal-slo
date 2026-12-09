@@ -41,6 +41,8 @@ export const PELANGGAN_TABS: ActiveTab[] = [
 export const TAB_ACCESS: Record<UserSession['role'], ActiveTab[]> = {
   // Direktur: review, komentar & TTD Surat Tugas
   direktur: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', 'pengaturan', ...PELANGGAN_TABS.filter((t) => t !== 'input-sales-order' && t !== 'input-penawaran')],
+  // Direktur Utama: hak kerja sama dengan Direktur
+  direktur_utama: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'profil', 'aplikasi', 'pengaturan', ...PELANGGAN_TABS.filter((t) => t !== 'input-sales-order' && t !== 'input-penawaran')],
   // Admin: kontrol penuh
   teknis: ['panduan', 'overview', 'proyek', 'layanan-slo', 'rekap-dokumen', 'inventaris', 'personel', 'alat', 'peringatan', 'akun', 'rekap-absensi', 'profil', 'aplikasi', 'pengaturan', ...PELANGGAN_TABS],
   // Marketing: hanya Penjualan (Pelanggan, Penawaran, JO & SO). Tanpa Daftar Pekerjaan & Layanan SLO.
@@ -56,7 +58,7 @@ export const TAB_ACCESS: Record<UserSession['role'], ActiveTab[]> = {
  * Satu item di sidebar; di dalamnya tiga tab ikon. Tiap tab menampilkan daftar datanya,
  * dan formulir input dibuka lewat tombol "Tambah" (bukan menu terpisah).
  */
-export const SALES_MENU_ROLES: UserSession['role'][] = ['sales', 'teknis', 'direktur'];
+export const SALES_MENU_ROLES: UserSession['role'][] = ['sales', 'teknis', 'direktur', 'direktur_utama'];
 
 export const PENJUALAN_SECTIONS: {
   id: string;
@@ -72,9 +74,9 @@ export const PENJUALAN_SECTIONS: {
 ];
 
 /** Peran yang boleh mengubah rekap JO/SO di server (harus sama dengan aturan joSoRecords di supabase/functions/_shared/rbac.ts). */
-export const JOSO_WRITER_ROLES: UserSession['role'][] = ['teknis', 'sales', 'direktur'];
+export const JOSO_WRITER_ROLES: UserSession['role'][] = ['teknis', 'sales', 'direktur', 'direktur_utama'];
 
-export const DOC_EDITOR_ROLES: UserSession['role'][] = ['direktur', 'pjt', 'inspektor'];
+export const DOC_EDITOR_ROLES: UserSession['role'][] = ['direktur', 'direktur_utama', 'pjt', 'inspektor'];
 
 export const TAB_META: Record<ActiveTab, { title: string; subtitle: string }> = {
   'input-penawaran': {

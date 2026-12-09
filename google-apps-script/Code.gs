@@ -9,7 +9,7 @@
  */
 var SHEET_NAME = 'Akun';
 var HEADERS = ['username', 'password', 'nama', 'email', 'role', 'group', 'inspectorId', 'pjtName', 'aktif'];
-var ROLES = ['direktur', 'teknis', 'sales', 'pjt', 'inspektor'];
+var ROLES = ['direktur', 'direktur_utama', 'teknis', 'sales', 'pjt', 'inspektor'];
 var MAX_FAIL = 5;      // salah berturut-turut sebelum dikunci
 var LOCK_SECONDS = 600; // lama kunci (detik)
 var SESSION_SECONDS = 21600; // masa berlaku token sesi (maks. 6 jam, batas CacheService)
@@ -29,8 +29,8 @@ var DAILY_BACKUP_KEEP = 7;                  // simpan cadangan harian untuk 7 ha
  * Bila ada alur yang tiba-tiba ditolak (error FORBIDDEN), ubah sementara ke 'log', lihat Log eksekusi,
  * lalu sesuaikan tabel di bawah ini.
  * ==================================================================== */
-var WRITERS = ['direktur', 'teknis', 'sales', 'pjt', 'inspektor'];
-var DOC_ROLES = ['teknis', 'pjt', 'inspektor', 'direktur'];
+var WRITERS = ['direktur', 'direktur_utama', 'teknis', 'sales', 'pjt', 'inspektor'];
+var DOC_ROLES = ['teknis', 'pjt', 'inspektor', 'direktur', 'direktur_utama'];
 
 /** Bagian tingkat-atas database.json -> peran yang boleh mengubahnya. Bagian lain (tak terdaftar) = hanya teknis. 'proj' diatur terpisah. */
 var DB_SECTION_ROLES = {
@@ -43,9 +43,9 @@ var DB_SECTION_ROLES = {
   suratJalan: DOC_ROLES,
   jsa: DOC_ROLES,
   docArchives: DOC_ROLES,
-  joSoRecords: ['teknis', 'sales', 'direktur'],
-  pelanggan: ['teknis', 'sales', 'direktur'],
-  suratPenawaran: ['teknis', 'sales', 'direktur'],
+  joSoRecords: ['teknis', 'sales', 'direktur', 'direktur_utama'],
+  pelanggan: ['teknis', 'sales', 'direktur', 'direktur_utama'],
+  suratPenawaran: ['teknis', 'sales', 'direktur', 'direktur_utama'],
   companyDocs: ['teknis', 'sales', 'pjt', 'inspektor']
 };
 
@@ -63,7 +63,8 @@ var PROJ_FIELDS = {
   inspektor: ['instalasi', 'att', 'form', 'finds', 'bap', 'files', 'reports', 'leaderStatus', 'leaderMessages', 'signedScans', 'docTte', 'docs', 'team', 'prepReview', 'directorReview', 'reportReview'],
   // Direktur menandatangani Surat Tugas: tombol "Review & TTD" juga menulis docs (terbit/ack), flowVersion & publishedToWorkMenu,
   // dan "Kembalikan untuk Revisi" menulis prepReview (status revisi).
-  direktur: ['directorReview', 'docTte', 'signedScans', 'leaderMessages', 'docs', 'flowVersion', 'publishedToWorkMenu', 'prepReview']
+  direktur: ['directorReview', 'docTte', 'signedScans', 'leaderMessages', 'docs', 'flowVersion', 'publishedToWorkMenu', 'prepReview'],
+  direktur_utama: ['directorReview', 'docTte', 'signedScans', 'leaderMessages', 'docs', 'flowVersion', 'publishedToWorkMenu', 'prepReview']
 };
 
 /**
@@ -85,7 +86,7 @@ var FILE_ROLES = {
   'laporan': { r: DOC_ROLES, w: ['teknis', 'pjt', 'inspektor'] },
   'inventaris': { r: WRITERS, w: ['teknis', 'sales', 'pjt', 'inspektor'] },
   'skttk': { r: WRITERS, w: ['teknis', 'sales', 'pjt', 'inspektor'] },
-  'sales-order': { r: ['teknis', 'sales', 'direktur'], w: ['teknis', 'sales', 'direktur'] },
+  'sales-order': { r: ['teknis', 'sales', 'direktur', 'direktur_utama'], w: ['teknis', 'sales', 'direktur', 'direktur_utama'] },
   '': { r: ['teknis'], w: ['teknis'] }
 };
 
@@ -201,7 +202,7 @@ function login_(username, password) {
 /* ---------- Kelola akun (tab "Akun") ---------- */
 
 var FORBIDDEN_ACCT = { ok: false, code: 'FORBIDDEN', error: 'Hanya Admin Teknis yang boleh mengelola akun.' };
-var GROUP_BY_ROLE = { direktur: 'Direktur', teknis: 'Admin', sales: 'Marketing', pjt: 'PJT', inspektor: 'Tenaga Teknik' };
+var GROUP_BY_ROLE = { direktur: 'Direktur', direktur_utama: 'Direktur Utama', teknis: 'Admin', sales: 'Marketing', pjt: 'PJT', inspektor: 'Tenaga Teknik' };
 var MIN_PASSWORD = 8;
 
 /** Baca tab Akun -> { sheet, col, rows: [{ rowIndex, username, ... }] } */
@@ -960,7 +961,8 @@ function setupAkun() {
   var sheet = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
   if (sheet.getLastRow() > 1) throw new Error('Tab "Akun" sudah berisi data. Hapus isinya dulu bila ingin membuat ulang.');
   var seed = [
-    ["direktur", "", "Direktur Utama PT. SDP", "direktur@sabdadutaparamitha.co.id", "direktur", "Direktur", "", "", "TRUE"],
+    ["direktur", "", "Nur Mahmula, SE", "direktur@sabdadutaparamitha.co.id", "direktur", "Direktur", "", "", "TRUE"],
+    ["direkturutama", "", "Ir. S. Djoko Purwanto, MMT", "direkturutama@sabdadutaparamitha.co.id", "direktur_utama", "Direktur Utama", "", "", "TRUE"],
     ["admin", "", "Admin Teknis SDP", "admin@sabdadutaparamitha.co.id", "teknis", "Admin", "", "", "TRUE"],
     ["marketing1", "", "Marketing 1 (Tim Sales)", "marketing1@sabdadutaparamitha.co.id", "sales", "Marketing", "", "", "TRUE"],
     ["marketing2", "", "Marketing 2 (Tim Sales)", "marketing2@sabdadutaparamitha.co.id", "sales", "Marketing", "", "", "TRUE"],

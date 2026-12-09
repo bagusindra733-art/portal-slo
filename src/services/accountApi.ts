@@ -135,7 +135,7 @@ export interface ManagedAccount {
   username: string;
   nama: string;
   email: string;
-  role: 'direktur' | 'teknis' | 'sales' | 'pjt' | 'inspektor';
+  role: 'direktur' | 'direktur_utama' | 'teknis' | 'sales' | 'pjt' | 'inspektor';
   group?: string;
   inspectorId?: string;
   pjtName?: string;

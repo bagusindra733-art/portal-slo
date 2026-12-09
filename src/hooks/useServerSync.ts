@@ -16,7 +16,7 @@ const SAVE_DELAY_MS = 2000;
 const POLL_MS = 45000;
 
 const canWrite = (role: Role) =>
-  role === 'teknis' || role === 'sales' || role === 'pjt' || role === 'inspektor' || role === 'direktur';
+  role === 'teknis' || role === 'sales' || role === 'pjt' || role === 'inspektor' || role === 'direktur' || role === 'direktur_utama';
 
 /** Peran tidak ikut disimpan: itu milik sesi masing-masing pengguna. */
 const snapshot = (db: AppDatabaseState) => JSON.stringify({ ...db, role: null });

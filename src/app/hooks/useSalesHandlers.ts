@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
+import { isDirektur } from '../../types/portal';
 import { DOC_CONFIG, type AppDatabaseState, type JoSoRecord, type Pelanggan, type SuratPenawaran } from '../../types/portal';
 import { findSignature, isoToday, syncJoSoToProject } from '../../utils/portalUtils';
 import { approvalStatusPenawaran, approvalStatusSalesOrder, isSelectedSigner } from '../../utils/salesApproval';
@@ -181,7 +182,7 @@ export function useSalesHandlers({
   };
 
   const signerCanAct = (name: string | undefined, requireSignature = true) => {
-    if (db.role !== 'direktur') {
+    if (!isDirektur(db.role)) {
       showToast('Hanya Direktur yang dapat mengesahkan dokumen');
       return false;
     }

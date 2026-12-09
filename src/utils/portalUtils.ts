@@ -33,6 +33,7 @@ import {
   ProjectInstalasi,
   TestReportFile,
   UserSession,
+  isDirektur,
 } from '../types/portal';
 import { contohPelanggan, contohPenawaran, contohSalesOrder } from '../data/contohPenjualan';
 import { ambilKlasifikasi } from '../data/katalogInstalasi';
@@ -1194,7 +1195,7 @@ export function giliranSaya(p: Project | undefined, role: UserSession['role'], m
   if (!p || !pekerjaanSudahDipilih(p)) return false;
   const idx = currentFlowIndex(p);
   if (role === 'pjt') return isSamePersonName(p.pjtName, pjtName) && idx === 2;
-  if (role === 'direktur') return idx === 4 && p.directorReview?.status !== 'signed';
+  if (isDirektur(role)) return idx === 4 && p.directorReview?.status !== 'signed';
   if (role === 'inspektor') return idx === 3 && Boolean(p.team?.lead === myInspectorId || p.team?.ins.includes(myInspectorId));
   return false;
 }

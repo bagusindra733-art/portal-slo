@@ -1,4 +1,5 @@
 import { Suspense, type Dispatch, type SetStateAction } from 'react';
+import { isDirektur } from '../../types/portal';
 import type { AppDatabaseState, DocArchiveRecord, Project, UserSession } from '../../types/portal';
 import { syncJsaWithSuratTugas } from '../../utils/portalUtils';
 import type { DocTab } from '../../components/DocEditorSuite';
@@ -68,7 +69,7 @@ export function DocEditorOverlay({
             inspectors={db.insp}
             tools={db.tools}
             readOnly={docEditorReadOnly}
-            hideForm={db.role === 'direktur'}
+            hideForm={isDirektur(db.role)}
             currentUserName={session.name}
             docArchives={db.docArchives}
             onUpdateSuratTugas={(next) =>

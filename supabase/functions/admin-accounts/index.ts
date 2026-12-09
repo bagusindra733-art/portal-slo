@@ -2,9 +2,10 @@
 // Deploy: supabase functions deploy admin-accounts      (JWT diverifikasi di dalam fungsi)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const ROLES = ['direktur', 'teknis', 'sales', 'pjt', 'inspektor'];
+const ROLES = ['direktur', 'direktur_utama', 'teknis', 'sales', 'pjt', 'inspektor'];
 const GROUP_BY_ROLE: Record<string, string> = {
   direktur: 'Direktur',
+  direktur_utama: 'Direktur Utama',
   teknis: 'Admin',
   sales: 'Marketing',
   pjt: 'PJT',

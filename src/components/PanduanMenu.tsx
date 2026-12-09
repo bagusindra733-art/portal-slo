@@ -53,6 +53,16 @@ const PANDUAN: Record<Role, { judul: string; langkahAnda: number[]; tugas: strin
     menu: ['Daftar Pekerjaan', 'Dokumen (ikon Alat Uji)'],
   },
   direktur: {
+    judul: 'Direktur',
+    langkahAnda: [5],
+    tugas: [
+      'Di Daftar Pekerjaan, klik "Review & TTD" pada pekerjaan bertanda "Giliran Anda".',
+      'Baca dokumen, beri komentar bila perlu, lalu "Tanda Tangani Surat Tugas (TTE)".',
+      'Bila tidak sesuai, tulis alasan di kolom komentar lalu "Kembalikan untuk Revisi".',
+    ],
+    menu: ['Daftar Pekerjaan', 'Dokumen'],
+  },
+  direktur_utama: {
     judul: 'Direktur Utama',
     langkahAnda: [5],
     tugas: [

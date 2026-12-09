@@ -38,3 +38,14 @@ describe('hitungMenungguPengesahan', () => {
     expect(hitungMenungguPengesahan(pnw, so, '')).toEqual({ penawaran: 0, salesOrder: 0, total: 0 });
   });
 });
+
+import { isDirektur } from '../../types/portal';
+
+describe('isDirektur', () => {
+  it('Direktur dan Direktur Utama sama-sama dikenali, peran lain tidak', () => {
+    expect(isDirektur('direktur')).toBe(true);
+    expect(isDirektur('direktur_utama')).toBe(true);
+    expect(isDirektur('sales')).toBe(false);
+    expect(isDirektur(undefined)).toBe(false);
+  });
+});

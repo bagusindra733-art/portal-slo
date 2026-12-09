@@ -1,4 +1,5 @@
 import { useRef, type Dispatch, type SetStateAction } from 'react';
+import { isDirektur } from '../../types/portal';
 import {
   ALAT_PILIHAN,
   DOC_CONFIG,
@@ -168,7 +169,7 @@ export function useProjectHandlers({
       if (!existingJoSo) {
         // Direktur tidak berhak mengisi `joSoId` pada proyek (rbac.ts). Untuk proyek lama tanpa
         // Sales Order, cukup perbarui proyeknya; rekap JO/SO dibuat oleh Admin/Marketing.
-        if (prev.role === 'direktur') {
+        if (isDirektur(prev.role)) {
           return { ...prev, proj: prev.proj.map((p) => (p.id === updated.id ? updated : p)) };
         }
         const createdJoSo = syncProjectToJoSo(updated);

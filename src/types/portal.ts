@@ -1,4 +1,7 @@
-export type Role = 'teknis' | 'sales' | 'inspektor' | 'pjt' | 'direktur';
+export type Role = 'teknis' | 'sales' | 'inspektor' | 'pjt' | 'direktur' | 'direktur_utama';
+
+/** Direktur dan Direktur Utama punya hak kerja yang sama (review, TTD Surat Tugas, pengesahan Penawaran & Sales Order). */
+export const isDirektur = (role: Role | string | undefined | null): boolean => role === 'direktur' || role === 'direktur_utama';
 
 export type ProjectStatus =
   | 'rfq'
@@ -691,7 +694,7 @@ export interface PortalAccount {
   role: Role;
   inspectorId?: string;
   pjtName?: string;
-  group: 'Direktur' | 'Admin' | 'Marketing' | 'PJT' | 'Tenaga Teknik';
+  group: 'Direktur' | 'Direktur Utama' | 'Admin' | 'Marketing' | 'PJT' | 'Tenaga Teknik';
   /** Foto profil (data-URL JPEG) bila sudah diunggah. */
   photoURL?: string;
 }
@@ -947,7 +950,8 @@ export const STEP_INDEX: Record<ProjectStatus, number> = {
 export const STEPS = ['RFQ', 'Penawaran', 'Pembayaran', 'Jadwal & dokumen', 'Pengujian', 'Evaluasi PJT', 'SLO'];
 
 export const ROLE_LABELS: Record<Role, string> = {
-  direktur: 'Direktur Utama (Review, Komentar & TTD)',
+  direktur: 'Direktur (Review, Komentar & TTD)',
+  direktur_utama: 'Direktur Utama (Review, Komentar & TTD)',
   teknis: 'Admin (Kontrol Penuh)',
   sales: 'Marketing (JO & SO)',
   inspektor: 'Tenaga Teknik',

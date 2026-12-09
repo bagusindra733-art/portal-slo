@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { isDirektur } from '../types/portal';
 import {
   ArrowDown,
   ArrowUp,
@@ -1043,7 +1044,7 @@ export function DataSalesOrder({
   const approvalLabel = (record: JoSoRecord) => labelApprovalStatus(approvalStatusSalesOrder(record));
   const canPrint = (record: JoSoRecord) => approvalStatusSalesOrder(record) === 'approved';
   const signActions = (record: JoSoRecord) => {
-    if (approvalStatusSalesOrder(record) !== 'submitted' || role !== 'direktur') return null;
+    if (approvalStatusSalesOrder(record) !== 'submitted' || !isDirektur(role)) return null;
     const signer = record.penandatangan ?? DOC_CONFIG.workOrder.penandatangan.nama;
     if (!isSelectedSigner(userName, signer)) {
       return <span className="text-xs text-slate-500">Menunggu {signer}</span>;

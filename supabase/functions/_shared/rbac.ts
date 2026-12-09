@@ -10,10 +10,10 @@
 // bagian bernama "constructor" tidak bisa menyamarkan penghapusan proyek atau melompati pemeriksaan.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export type Role = 'direktur' | 'teknis' | 'sales' | 'pjt' | 'inspektor';
+export type Role = 'direktur' | 'direktur_utama' | 'teknis' | 'sales' | 'pjt' | 'inspektor';
 
-const WRITERS = ['direktur', 'teknis', 'sales', 'pjt', 'inspektor'];
-const DOC_ROLES = ['teknis', 'pjt', 'inspektor', 'direktur'];
+const WRITERS = ['direktur', 'direktur_utama', 'teknis', 'sales', 'pjt', 'inspektor'];
+const DOC_ROLES = ['teknis', 'pjt', 'inspektor', 'direktur', 'direktur_utama'];
 
 /** Bagian tingkat-atas database.json -> peran yang boleh mengubahnya. Bagian lain (tak terdaftar) = hanya teknis. 'proj' diatur terpisah. */
 const DB_SECTION_ROLES: Record<string, string[]> = {
@@ -26,9 +26,9 @@ const DB_SECTION_ROLES: Record<string, string[]> = {
   suratJalan: DOC_ROLES,
   jsa: DOC_ROLES,
   docArchives: DOC_ROLES,
-  joSoRecords: ['teknis', 'sales', 'direktur'],
-  pelanggan: ['teknis', 'sales', 'direktur'],
-  suratPenawaran: ['teknis', 'sales', 'direktur'],
+  joSoRecords: ['teknis', 'sales', 'direktur', 'direktur_utama'],
+  pelanggan: ['teknis', 'sales', 'direktur', 'direktur_utama'],
+  suratPenawaran: ['teknis', 'sales', 'direktur', 'direktur_utama'],
   companyDocs: ['teknis', 'sales', 'pjt', 'inspektor'],
 };
 
@@ -41,6 +41,7 @@ const PROJ_FIELDS: Record<string, string[]> = {
   pjt: ['instalasi', 'pjtName', 'team', 'pjt', 'docs', 'prepReview', 'reportReview', 'sloNotice', 'leaderMessages', 'adminForwardNote', 'publishedToWorkMenu', 'directorReview'],
   inspektor: ['instalasi', 'att', 'form', 'finds', 'bap', 'files', 'reports', 'leaderStatus', 'leaderMessages', 'signedScans', 'docTte', 'docs', 'team', 'prepReview', 'directorReview', 'reportReview'],
   direktur: ['directorReview', 'docTte', 'signedScans', 'leaderMessages', 'docs', 'flowVersion', 'publishedToWorkMenu', 'prepReview'],
+  direktur_utama: ['directorReview', 'docTte', 'signedScans', 'leaderMessages', 'docs', 'flowVersion', 'publishedToWorkMenu', 'prepReview'],
 };
 
 interface SubmitGuard {

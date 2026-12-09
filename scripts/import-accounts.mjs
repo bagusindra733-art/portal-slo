@@ -16,7 +16,7 @@ if (!URL_ || !KEY || !file) {
   console.error('Isi SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, dan beri path akun.json.');
   process.exit(1);
 }
-const GROUP = { direktur: 'Direktur', teknis: 'Admin', sales: 'Marketing', pjt: 'PJT', inspektor: 'Tenaga Teknik' };
+const GROUP = { direktur: 'Direktur', direktur_utama: 'Direktur Utama', teknis: 'Admin', sales: 'Marketing', pjt: 'PJT', inspektor: 'Tenaga Teknik' };
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
 
 async function api(method, path, body, extra = {}) {

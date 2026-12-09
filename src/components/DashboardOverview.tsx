@@ -91,6 +91,7 @@ const LANGKAH_PERAN: Record<Role, number[]> = {
   pjt: [2],
   inspektor: [3],
   direktur: [4],
+  direktur_utama: [4],
 };
 
 const PEMEGANG_TAHAP: Record<InstalasiTahap, Role | 'djk' | null> = {
@@ -112,8 +113,8 @@ const PEMEGANG_LABEL: Record<string, string> = {
 };
 
 /** Peran yang punya akses ke menu Penawaran/Sales Order (lihat TAB_ACCESS di App.tsx). */
-const AKSES_PENJUALAN: Role[] = ['sales', 'teknis', 'direktur'];
-const AKSES_PERINGATAN: Role[] = ['teknis', 'pjt', 'inspektor', 'direktur'];
+const AKSES_PENJUALAN: Role[] = ['sales', 'teknis', 'direktur', 'direktur_utama'];
+const AKSES_PERINGATAN: Role[] = ['teknis', 'pjt', 'inspektor', 'direktur', 'direktur_utama'];
 
 interface DonutSlice {
   label: string;
@@ -551,6 +552,7 @@ export function DashboardOverview({
         );
       }
       case 'direktur':
+      case 'direktur_utama':
         return (
           <>
             <StatRow
@@ -603,6 +605,7 @@ export function DashboardOverview({
     pjt: 'Pekerjaan PJT',
     inspektor: 'Pekerjaan saya',
     direktur: 'Ringkasan eksekutif',
+    direktur_utama: 'Ringkasan eksekutif',
   };
 
   const syncDot = /^Gagal/.test(syncLabel)

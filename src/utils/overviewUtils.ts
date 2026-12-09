@@ -1,4 +1,5 @@
 import { teksKapasitasItem } from '../data/katalogInstalasi';
+import { isDirektur } from '../types/portal';
 import type {
   InstalasiTahap,
   JoSoRecord,
@@ -210,7 +211,7 @@ function aksiPekerjaan(role: Role, p: Project | undefined): { aksi: string; buka
     return { aksi: 'Input Layanan SLO', buka: { type: 'layanan' } };
   }
   if (role === 'pjt') return { aksi: 'Tunjuk Leader & Tim', buka: { type: 'daftar' } };
-  if (role === 'direktur') {
+  if (isDirektur(role)) {
     return { aksi: 'Review & TTD Surat Tugas', buka: { type: 'project', projectId: p!.id, row: 'director' } };
   }
   return { aksi: 'Buat ST, JSA & Surat Jalan', buka: { type: 'project', projectId: p!.id, row: 'prep_docs' } };
@@ -299,6 +300,7 @@ const TAHAP_PERAN: Record<Role, InstalasiTahap[]> = {
   inspektor: ['pengerjaan_tt'],
   sales: [],
   direktur: [],
+  direktur_utama: [],
 };
 
 /**

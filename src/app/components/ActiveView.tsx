@@ -1,4 +1,5 @@
 import { Suspense, type Dispatch, type SetStateAction } from 'react';
+import { isDirektur } from '../../types/portal';
 import type { AppDatabaseState, CompanyDoc, UserSession } from '../../types/portal';
 import { deleteVaultFile } from '../../utils/fileVault';
 import { DashboardOverview } from '../../components/DashboardOverview';
@@ -212,13 +213,13 @@ export function ActiveView({
 
     {activeTab === 'data-penawaran' && (
       <DataPenawaran
-        toolbarAction={db.role !== 'direktur' ? <TombolTambah label="Buat Penawaran" onClick={() => handleNavigate('input-penawaran')} /> : undefined}
+        toolbarAction={!isDirektur(db.role) ? <TombolTambah label="Buat Penawaran" onClick={() => handleNavigate('input-penawaran')} /> : undefined}
         records={db.suratPenawaran}
         pelanggan={db.pelanggan}
         signatures={db.signatures}
         role={db.role}
         userName={session.name}
-        readOnly={db.role === 'direktur'}
+        readOnly={isDirektur(db.role)}
         onEdit={(id) => {
           setEditingPenawaranId(id);
           setActiveTab('input-penawaran');
@@ -249,7 +250,7 @@ export function ActiveView({
             <TombolTambah label="Create Order" onClick={() => handleNavigate('input-sales-order')} />
           ) : undefined
         }
-        readOnly={db.role === 'direktur'}
+        readOnly={isDirektur(db.role)}
         records={db.joSoRecords}
         pelanggan={db.pelanggan}
         projects={db.proj}
@@ -281,7 +282,7 @@ export function ActiveView({
       <DokumenTabs active="rekap-dokumen" tabs={dokumenTabs} onChange={(id) => handleNavigate(id)} />
       <RekapDokumen
         role={db.role}
-        readOnly={db.role === 'direktur' || db.role === 'sales'}
+        readOnly={isDirektur(db.role) || db.role === 'sales'}
         archives={db.docArchives}
         projects={db.proj}
         onUploadSignedScan={handleUploadSignedScan}
