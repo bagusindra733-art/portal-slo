@@ -5,6 +5,7 @@ import {
   ApiConflictError,
   ApiForbiddenError,
   ApiNotFoundError,
+  ApiServerRejectedError,
   remoteDbVersion,
   remoteGetDb,
   remotePutDb,
@@ -29,7 +30,7 @@ export function useServerSync(
   loggedIn: boolean,
   db: AppDatabaseState,
   setDb: (next: AppDatabaseState) => void,
-  onToast: (msg: string) => void
+  onToast: (msg: string, ms?: number) => void
 ) {
   const [status, setStatus] = useState<SyncStatus>('off');
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
@@ -135,6 +136,7 @@ export function useServerSync(
             setStatus('error');
           }
         } else {
+          if (err instanceof ApiServerRejectedError) toastRef.current(err.message, 12000);
           setStatus('error');
         }
       } finally {
