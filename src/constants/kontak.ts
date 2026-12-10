@@ -7,9 +7,9 @@ export const KONTAK = {
   alamat: 'Jl. Gayung Kebonsari VII/2, Surabaya 60231',
   telepon: '031-8291426',
   /** Nomor WhatsApp dalam format internasional tanpa tanda + (dipakai wa.me). */
-  whatsappIntl: '6285732914943',
-  whatsappTampil: '0857-3291-4943',
-  email: 'sabda.duta@gmail.com',
+  whatsappIntl: '6281216477680',
+  whatsappTampil: '0812-1647-7680',
+  email: 'bagusindra733@gmail.com',
 } as const;
 
 export function linkWhatsApp(pesan: string): string {
