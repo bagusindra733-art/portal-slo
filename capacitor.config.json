@@ -1,0 +1,21 @@
+{
+  "appId": "com.sabdaduta.portalslo",
+  "appName": "Portal SLO",
+  "webDir": "dist",
+  "backgroundColor": "#0B1221",
+  "server": {
+    "url": "https://portal-sloo.vercel.app",
+    "cleartext": false,
+    "errorPath": "assets/offline.html"
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0B1221",
+      "overlaysWebView": false
+    }
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
