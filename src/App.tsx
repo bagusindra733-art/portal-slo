@@ -452,11 +452,11 @@ export default function App() {
 
   const dokumenTabs = (
     [
-      { id: 'rekap-dokumen', label: 'Rekap Dokumen & Scan TTD', icon: Archive, count: getSignedArchives(db.docArchives, db.proj).length },
-      { id: 'inventaris', label: 'Inventaris Perusahaan', icon: FolderArchive, count: db.companyDocs.length },
-      { id: 'personel', label: 'Personel TTK (SKTTK & K3)', icon: Users, count: undefined },
-      { id: 'alat', label: 'Alat Uji & Kalibrasi', icon: Wrench, count: undefined },
-    ] as { id: DokumenTabId; label: string; icon: typeof Archive; count?: number }[]
+      { id: 'rekap-dokumen', label: 'Rekap Dokumen & Scan TTD', short: 'Rekap Dokumen', desc: 'Arsip PDF & scan TTD', icon: Archive, count: getSignedArchives(db.docArchives, db.proj).length },
+      { id: 'inventaris', label: 'Inventaris Perusahaan', short: 'Inventaris', desc: 'Dokumen legal perusahaan', icon: FolderArchive, count: db.companyDocs.length },
+      { id: 'personel', label: 'Personel TTK (SKTTK & K3)', short: 'Personel TTK', desc: 'SKTTK & sertifikat K3', icon: Users, count: undefined },
+      { id: 'alat', label: 'Alat Uji & Kalibrasi', short: 'Alat Uji', desc: 'Kalibrasi & masa berlaku', icon: Wrench, count: undefined },
+    ] as { id: DokumenTabId; label: string; short: string; desc: string; icon: typeof Archive; count?: number }[]
   ).filter((t) => TAB_ACCESS[db.role].includes(t.id));
 
   // Proyek yang boleh dilihat di Layanan SLO — aturan yang sama dengan daftar di Daftar Pekerjaan.
