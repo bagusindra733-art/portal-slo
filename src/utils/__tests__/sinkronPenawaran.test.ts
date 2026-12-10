@@ -47,7 +47,7 @@ describe('sinkron kategori/jenis/kapasitas penawaran -> Sales Order', () => {
     expect(rincianPekerjaan(so)).toEqual([]);
     const diedit = buatPenawaran([item('a', 'Pengujian tambahan', { kategori: 'jasa', jenisInstalasi: TM, kapasitasNilai: 630, kapasitasSatuan: 'kVA' })]);
     const hasil = sinkronKlasifikasiDariPenawaran(so, diedit);
-    expect(rincianPekerjaan(hasil.rec)).toEqual([{ id: so.items[0].id, nama: 'Pengujian tambahan', jenis: 'IPTL TM', kapasitas: '630 kVA' }]);
+    expect(rincianPekerjaan(hasil.rec)).toEqual([{ id: so.items[0].id, nama: 'Pengujian tambahan', jenis: 'IPTL TM', jenisLengkap: 'Instalasi Pemanfaatan Tenaga Listrik Tegangan Menengah', kapasitas: '630 kVA' }]);
     expect(hasil.rec.jenisInstalasiPenawaran).toBe(TM);
   });
 

@@ -29,6 +29,8 @@ const baris = (o: Partial<AbsensiRow> & Pick<AbsensiRow, 'id' | 'tanggal'>): Abs
   pulangAt: null,
   pulangJarakM: null,
   pulangCepatMenit: 0,
+  fotoMasuk: '',
+  fotoPulang: '',
   ...o,
 });
 
