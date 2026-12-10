@@ -72,7 +72,7 @@ export function sbWatchSignedOut(cb: () => void): () => void {
 
 /* ---------------- Login & akun ---------------- */
 
-async function loadOwnProfile(): Promise<ProfileRow | null> {
+export async function loadOwnProfile(): Promise<ProfileRow | null> {
   const sb = getSupabase();
   const { data: u } = await sb.auth.getUser();
   if (!u.user) return null;

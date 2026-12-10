@@ -16,6 +16,7 @@ import {
   sbSaveAccount,
   sbSetFoto,
   sbWatchSignedOut,
+  loadOwnProfile,
   type SbDbReply,
 } from './supabaseBackend';
 
@@ -55,6 +56,8 @@ export class ApiAuthError extends Error {}
 /** Server menolak karena perubahan di luar hak peran pengguna. */
 export class ApiForbiddenError extends Error {}
 export class ApiNotFoundError extends Error {}
+/** Server menolak simpan (balasan AUTH) padahal akun masih login & aktif: biasanya fungsi put-db di server belum diperbarui. */
+export class ApiServerRejectedError extends Error {}
 export class ApiConflictError extends Error {}
 
 /** Cek username & password lewat Supabase Auth. Yang kembali hanya data akun (tanpa password). */
@@ -110,7 +113,24 @@ function sbDbOk(reply: SbDbReply, fallbackMsg: string): SbDbReply {
 
 /** Simpan seluruh data portal ke server. baseUpdatedAt = versi server yang terakhir dibaca ('' bila belum ada). */
 export async function remotePutDb(state: unknown, baseUpdatedAt: string): Promise<RemoteDbInfo> {
-  const r = sbDbOk(await sbPutDb(state, baseUpdatedAt), 'Gagal menyimpan database ke server.');
+  const reply = await sbPutDb(state, baseUpdatedAt);
+  if (!reply.ok && reply.code === 'AUTH') {
+    // Jangan langsung logout: periksa dulu apakah sesi & akun memang bermasalah.
+    // Bila sesi masih sah dan akun aktif, yang menolak adalah server (mis. fungsi put-db belum mengenal peran ini).
+    let profil: Awaited<ReturnType<typeof loadOwnProfile>> = null;
+    try {
+      profil = await loadOwnProfile();
+    } catch {
+      profil = null;
+    }
+    if (profil && profil.aktif) {
+      throw new ApiServerRejectedError(
+        `Server menolak penyimpanan untuk peran "${profil.role}" (sesi Anda masih sah). ` +
+          'Perubahan belum tersimpan — hubungi Admin untuk memperbarui fungsi put-db di Supabase.'
+      );
+    }
+  }
+  const r = sbDbOk(reply, 'Gagal menyimpan database ke server.');
   return { updatedAt: r.updatedAt || '' };
 }
 
