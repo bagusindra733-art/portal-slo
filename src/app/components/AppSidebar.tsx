@@ -65,8 +65,7 @@ export function AppSidebar({
               <div className="font-display font-extrabold text-base tracking-tight text-white leading-tight">
                 PORTAL SLO
               </div>
-              <div className="text-xs font-bold text-yellow-300 tracking-wide uppercase truncate"
-              </div>
+              <div className="text-xs font-bold text-yellow-300 tracking-wide uppercase truncate"></div>
             </div>
           </button>
 
