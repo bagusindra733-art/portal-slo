@@ -6,6 +6,7 @@
 //                   Default 'enforce'. Pakai 'log' hanya sementara bila ada alur yang tiba-tiba ditolak.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { rbacCheck } from '../_shared/rbac.ts';
+import { approvalCheck } from '../_shared/approval.ts';
 
 const ROLES = ['direktur', 'direktur_utama', 'teknis', 'sales', 'pjt', 'inspektor'];
 const MAX_DB_CHARS = 20 * 1024 * 1024; // sama dengan MAX_DB_CHARS di Code.gs
@@ -68,7 +69,9 @@ Deno.serve(async (req) => {
       if (cur.version !== base) {
         return reply({ ok: false, code: 'CONFLICT', error: 'Data di server sudah diperbarui pengguna lain.' });
       }
-      const bad = rbacCheck(me.role, cur.state, newState, String(me.inspector_id ?? ''));
+      const bad =
+        rbacCheck(me.role, cur.state, newState, String(me.inspector_id ?? '')) ??
+        approvalCheck(me.role, cur.state, newState);
       if (bad) {
         console.log(`RBAC: ${me.username} (${me.role}) mengubah ${bad}`);
         if ((Deno.env.get('RBAC_MODE') ?? 'enforce') !== 'log') {
