@@ -29,6 +29,7 @@ import {
   SuratPenawaran,
 } from '../types/portal';
 import { WorkOrderModal } from './WorkOrderDoc';
+import { PratinjauPdf } from './PratinjauPdf';
 import { useBackOverlay } from '../utils/backNavigation';
 import { MobileSortBar } from './MobileSortBar';
 import { teksKapasitasItem } from '../data/katalogInstalasi';
@@ -874,7 +875,7 @@ function SalesOrderForm({ mode, record, records, pelanggan, userName, onSave, on
                   className="max-w-full max-h-[70vh] rounded-lg shadow-sm border border-slate-200 bg-white"
                 />
               ) : preview.mimeType === 'application/pdf' || preview.dataUrl.startsWith('data:application/pdf') ? (
-                <iframe src={preview.dataUrl} title={preview.name} className="w-full h-[70vh] rounded-lg border border-slate-200 bg-white" />
+                <PratinjauPdf src={preview.dataUrl} name={preview.name} />
               ) : (
                 <p className="py-16 text-sm text-slate-500 text-center">
                   Berkas Word/Excel tidak bisa dipratinjau di sini. Gunakan tombol Unduh untuk membukanya.

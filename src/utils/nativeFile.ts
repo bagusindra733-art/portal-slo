@@ -3,6 +3,23 @@ import { Capacitor } from '@capacitor/core';
 /** True bila berjalan sebagai aplikasi Android (Capacitor), bukan di browser. */
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 
+/**
+ * Ubah data-URL menjadi Blob tanpa fetch(): CSP situs (connect-src) memblokir fetch ke `data:`.
+ */
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const koma = dataUrl.indexOf(',');
+  const kepala = dataUrl.slice(0, koma);
+  if (koma < 0 || !kepala.startsWith('data:')) throw new Error('Format berkas tidak valid');
+  const isi = dataUrl.slice(koma + 1);
+  const biner = kepala.endsWith(';base64') ? atob(isi) : unescape(encodeURIComponent(decodeURIComponent(isi)));
+  const bytes = new Uint8Array(biner.length);
+  for (let i = 0; i < biner.length; i++) bytes[i] = biner.charCodeAt(i);
+  return new Blob([bytes], { type: kepala.slice(5).split(';')[0] || 'application/octet-stream' });
+}
+
+/** WebView dan Chrome di Android tidak bisa menampilkan PDF di dalam halaman (iframe). */
+export const bisaPratinjauPdf = (): boolean => !isNativeApp() && !/Android/i.test(navigator.userAgent);
+
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

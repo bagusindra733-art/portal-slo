@@ -178,7 +178,26 @@ export default function App() {
     });
   };
 
-  const handleLogout = async () => {
+  const logoutBusyRef = useRef(false);
+  const handleLogout = async (opts: { otomatis?: boolean; sesiBerakhir?: boolean } = {}) => {
+    // Kirim dulu perubahan yang masih tertunda (kecuali sesinya sudah tidak berlaku)
+    if (!opts.sesiBerakhir) {
+      if (logoutBusyRef.current) return;
+      logoutBusyRef.current = true;
+      try {
+        const tersimpan = await sync.flush();
+        if (sessionStorage.getItem(SESSION_KEY) === null) return; // sudah dikeluarkan karena sesi berakhir
+        if (
+          !tersimpan &&
+          !opts.otomatis &&
+          !window.confirm('Ada perubahan yang belum tersimpan ke server. Tetap keluar? Perubahan itu akan hilang.')
+        ) {
+          return;
+        }
+      } finally {
+        logoutBusyRef.current = false;
+      }
+    }
     void serverLogout(); // hapus token di server
     try {
       sessionStorage.removeItem(SESSION_KEY);
@@ -218,7 +237,7 @@ export default function App() {
   useEffect(() => {
     setAuthExpiredHandler(() => {
       setAuthError('Sesi berakhir. Silakan login ulang.');
-      void logoutRef.current();
+      void logoutRef.current({ sesiBerakhir: true });
     });
     return () => setAuthExpiredHandler(null);
   }, []);
@@ -228,7 +247,7 @@ export default function App() {
     Boolean(session) && IDLE_MS > IDLE_WARN_MS,
     () => {
       setAuthError('Anda keluar otomatis karena tidak aktif. Silakan login ulang.');
-      void logoutRef.current();
+      void logoutRef.current({ otomatis: true });
     },
     { idleMs: IDLE_MS, warnMs: IDLE_WARN_MS }
   );
@@ -519,7 +538,7 @@ export default function App() {
         onNavigate={handleNavigate}
         onOpenFoto={() => setFotoOpen(true)}
         onOpenChangePw={() => setChangePwOpen(true)}
-        onLogout={handleLogout}
+        onLogout={() => void handleLogout()}
       />
 
       {/* Bilah tab bawah: hanya di HP, disembunyikan saat editor dokumen terbuka */}

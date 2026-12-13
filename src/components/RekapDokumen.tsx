@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { usePersistedState } from '../hooks/usePersistedState';
+import { PratinjauPdf } from './PratinjauPdf';
 import { useBackOverlay } from '../utils/backNavigation';
 import {
   Archive,
@@ -456,11 +457,7 @@ export function RekapDokumen({
                   className="max-w-full max-h-[70vh] rounded-lg shadow-sm border border-slate-200 bg-white"
                 />
               ) : (
-                <iframe
-                  src={previewScan.dataUrl}
-                  title={previewScan.name}
-                  className="w-full h-[70vh] rounded-lg border border-slate-200 bg-white"
-                />
+                <PratinjauPdf src={previewScan.dataUrl} name={previewScan.name} />
               )}
             </div>
           </div>

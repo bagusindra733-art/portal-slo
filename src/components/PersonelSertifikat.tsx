@@ -15,7 +15,7 @@ import {
   triggerDataUrlDownload,
 } from '../utils/fileVault';
 import { useBackOverlay } from '../utils/backNavigation';
-import { isNativeApp } from '../utils/nativeFile';
+import { isNativeApp, dataUrlToBlob } from '../utils/nativeFile';
 
 export type CertKind = 'skttk' | 'k3';
 
@@ -357,7 +357,7 @@ export function PersonelSertifikat({
       return;
     }
     try {
-      const blob = await (await fetch(rec.dataUrl)).blob();
+      const blob = dataUrlToBlob(rec.dataUrl);
       const url = URL.createObjectURL(blob);
       if (w) w.location.href = url;
       else triggerDataUrlDownload(rec.dataUrl, doc.name);

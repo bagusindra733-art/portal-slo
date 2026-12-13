@@ -4,7 +4,7 @@ import {
   remoteGetFile,
   remotePutFile,
 } from '../services/accountApi';
-import { isNativeApp, saveBlobNative } from './nativeFile';
+import { isNativeApp, saveBlobNative, dataUrlToBlob } from './nativeFile';
 
 export interface VaultFileRecord {
   id: string;
@@ -169,7 +169,14 @@ export async function deleteVaultFile(id: string): Promise<void> {
 
 export function triggerDataUrlDownload(dataUrl: string, filename: string): void {
   if (isNativeApp()) {
-    void fetch(dataUrl).then((r) => r.blob()).then((b) => saveBlobNative(b, filename));
+    void (async () => {
+      try {
+        await saveBlobNative(dataUrlToBlob(dataUrl), filename);
+      } catch (err) {
+        // Menutup menu Bagikan bukan kegagalan
+        if (!/cancel/i.test(String((err as Error)?.message))) window.alert(`Gagal mengunduh ${filename}. Coba lagi.`);
+      }
+    })();
     return;
   }
   const a = document.createElement('a');

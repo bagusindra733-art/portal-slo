@@ -15,6 +15,7 @@ export type SyncStatus = 'off' | 'loading' | 'saved' | 'saving' | 'error';
 
 const SAVE_DELAY_MS = 2000;
 const POLL_MS = 45000;
+const FLUSH_TIMEOUT_MS = 10000;
 
 const canWrite = (role: Role) =>
   role === 'teknis' || role === 'sales' || role === 'pjt' || role === 'inspektor' || role === 'direktur' || role === 'direktur_utama';
@@ -48,13 +49,19 @@ export function useServerSync(
     const role = dbRef.current.role;
     const next = { ...seedDatabase(), ...remote, role };
     savedJson.current = snapshot(next);
+    dbRef.current = next; // jangan sampai data lama terkirim sebelum layar sempat dirender ulang
     serverAt.current = at;
     setLastSyncAt(at || new Date().toISOString());
     setDb(next);
   };
 
-  const pull = async () => {
+  const isDirty = () =>
+    ready.current && canWrite(dbRef.current.role) && snapshot(dbRef.current) !== savedJson.current;
+
+  /** keepLocal: batalkan bila pengguna mengubah sesuatu selagi data diambil. */
+  const pull = async (keepLocal = false) => {
     const { state, info } = await remoteGetDb<AppDatabaseState>();
+    if (keepLocal && snapshot(dbRef.current) !== savedJson.current) return;
     apply(state, info.updatedAt);
   };
 
@@ -105,65 +112,69 @@ export function useServerSync(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn]);
 
+  /** Simpan perubahan yang tertunda. quiet: percobaan ulang berkala, jangan ulang-ulang pesan penolakan. */
+  const saveDirty = async (quiet = false) => {
+    if (busy.current || !isDirty()) return;
+    busy.current = true;
+    setStatus('saving');
+    try {
+      await push();
+      setStatus('saved');
+    } catch (err) {
+      if (err instanceof ApiConflictError || err instanceof ApiForbiddenError) {
+        try {
+          await pull();
+          setStatus('saved');
+          toastRef.current(
+            err instanceof ApiForbiddenError
+              ? 'Perubahan ditolak server (di luar hak peran Anda) — data dikembalikan dari server.'
+              : 'Data diperbarui pengguna lain — versi terbaru dimuat dari server.'
+          );
+        } catch {
+          setStatus('error');
+        }
+      } else {
+        if (!quiet && err instanceof ApiServerRejectedError) toastRef.current(err.message, 12000);
+        setStatus('error');
+      }
+    } finally {
+      busy.current = false;
+    }
+  };
+
   // Simpan otomatis (ditunda 2 detik setelah perubahan terakhir)
   useEffect(() => {
     if (!ready.current || !canWrite(db.role)) return;
     let timer: ReturnType<typeof setTimeout>;
-    const attempt = async () => {
-      // Bandingkan di sini (setelah jeda), bukan di tiap perubahan: stringify seluruh db
-      // hanya sekali per berhenti mengetik, bukan di setiap ketukan.
-      if (snapshot(dbRef.current) === savedJson.current) return;
-      if (busy.current) {
-        timer = setTimeout(attempt, 1500); // sedang sibuk (muat/polling): coba lagi, jangan dibuang
-        return;
-      }
-      busy.current = true;
-      setStatus('saving');
-      try {
-        await push();
-        setStatus('saved');
-      } catch (err) {
-        if (err instanceof ApiConflictError || err instanceof ApiForbiddenError) {
-          try {
-            await pull();
-            setStatus('saved');
-            toastRef.current(
-              err instanceof ApiForbiddenError
-                ? 'Perubahan ditolak server (di luar hak peran Anda) — data dikembalikan dari server.'
-                : 'Data diperbarui pengguna lain — versi terbaru dimuat dari server.'
-            );
-          } catch {
-            setStatus('error');
-          }
-        } else {
-          if (err instanceof ApiServerRejectedError) toastRef.current(err.message, 12000);
-          setStatus('error');
-        }
-      } finally {
-        busy.current = false;
-      }
+    const attempt = () => {
+      // Sedang sibuk (muat/polling): coba lagi, jangan dibuang
+      if (busy.current) timer = setTimeout(attempt, 1500);
+      else void saveDirty();
     };
     timer = setTimeout(attempt, SAVE_DELAY_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db]);
 
-  // Ambil perubahan orang lain berkala (hanya bila tidak ada perubahan yang belum tersimpan)
+  // Berkala (dan saat internet tersambung lagi): kirim ulang yang gagal tersimpan, atau ambil perubahan orang lain
   useEffect(() => {
     if (!loggedIn) return;
-    const id = setInterval(async () => {
+    const tick = async () => {
       if (busy.current) return;
       if (typeof document !== 'undefined' && document.hidden) return; // tab di latar belakang: hemat kuota & baterai
       if (!ready.current) {
         void initialLoad(); // muat awal sebelumnya gagal: coba lagi
         return;
       }
-      if (snapshot(dbRef.current) !== savedJson.current) return;
+      if (isDirty()) {
+        await saveDirty(true);
+        return;
+      }
       busy.current = true;
       try {
         const version = await remoteDbVersion();
         if (version !== null && version !== serverAt.current) {
-          await pull();
+          await pull(true);
         }
         setStatus((s) => (s === 'error' ? 'saved' : s));
       } catch {
@@ -171,10 +182,52 @@ export function useServerSync(
       } finally {
         busy.current = false;
       }
-    }, POLL_MS);
-    return () => clearInterval(id);
+    };
+    const id = setInterval(tick, POLL_MS);
+    window.addEventListener('online', tick);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('online', tick);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn, db.role]);
+
+  // Peringatan browser bila tab ditutup / dimuat ulang saat masih ada perubahan yang belum tersimpan
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!isDirty()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Dipakai sebelum logout: simpan sekarang juga. false bila masih ada perubahan yang tidak tersimpan. */
+  const flush = async (): Promise<boolean> => {
+    const work = async () => {
+      for (let i = 0; i < 20 && busy.current; i++) await new Promise((r) => setTimeout(r, 500));
+      if (!isDirty()) return true;
+      if (busy.current) return false;
+      busy.current = true;
+      setStatus('saving');
+      try {
+        await push();
+        setStatus('saved');
+        return true;
+      } catch {
+        setStatus('error');
+        return false;
+      } finally {
+        busy.current = false;
+      }
+    };
+    return Promise.race([
+      work(),
+      new Promise<boolean>((r) => setTimeout(() => r(false), FLUSH_TIMEOUT_MS)),
+    ]);
+  };
 
   /**
    * Simpan seketika dan sengaja menimpa versi server (dipakai reset / muat contoh).
@@ -207,5 +260,5 @@ export function useServerSync(
     }
   };
 
-  return { status, lastSyncAt, saveNow };
+  return { status, lastSyncAt, saveNow, flush };
 }
